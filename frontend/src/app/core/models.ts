@@ -1,0 +1,76 @@
+// Interfaces TS reprenant les formes JSON du contrat d'API (docs/architecture.md).
+export interface Health { status: string; llmConfigured: boolean; model?: string | null; contextTokens?: number }
+export interface AnalysisRef { id: number; status: string; commitSha?: string | null; finishedAt?: string | null }
+export interface Repo {
+  id: number; fullName: string; name: string; private: boolean; defaultBranch?: string; mainLanguage?: string | null;
+  languages?: Record<string, number> | string[]; sizeKb?: number; pushedAt?: string | null; htmlUrl?: string;
+  description?: string | null; source?: string; latestAnalysis: AnalysisRef | null;
+}
+export interface AnalysisStep { step: string; order: number; status: string; message?: string | null; startedAt?: string | null; finishedAt?: string | null }
+export interface AnalysisDetail {
+  id: number; repoId: number; repoName: string; commitSha?: string | null; branch?: string | null; status: string;
+  currentStep?: string | null; startedAt?: string | null; finishedAt?: string | null; error?: string | null; steps: AnalysisStep[];
+}
+export interface StartResult { analysis: AnalysisRef & Partial<AnalysisDetail>; reused: boolean }
+export interface FileEntry { path: string; language?: string | null; sizeBytes?: number; lines?: number }
+export interface FileContent { path: string; language?: string | null; content: string }
+export interface LlmCall {
+  id: number; purpose: string; model: string; promptTokens: number; completionTokens: number; durationMs: number;
+  status: string; error?: string | null; createdAt: string;
+}
+export interface LlmTotals { count: number; promptTokens: number; completionTokens: number; durationMs: number }
+export interface LlmCalls { calls: LlmCall[]; totals: LlmTotals }
+export interface StackItem { kind: string; name: string; version?: string | null; sourceFile?: string | null; sourceLine?: number | null }
+export interface DependencyItem { ecosystem: string; name: string; version?: string | null; scope?: string | null; direct: boolean; sourceFile?: string | null; sourceLine?: number | null }
+export interface EolItem { product: string; version?: string | null; eolDate?: string | null; status?: string | null; sourceUrl?: string | null; checkedAt?: string | null }
+export interface Profile {
+  summary: string; domain: string; keyFeatures: string[]; confidence?: string | number | null;
+  evidence?: unknown; aiGenerated: boolean; note?: string;
+}
+export interface Inventory { stack: StackItem[]; dependencies: DependencyItem[]; cicd: StackItem[]; profile: Profile | null; eol: EolItem[] }
+export interface CatalogRow {
+  repoId: number; analysisId: number | null; name: string; private: boolean; domain: string | null;
+  stack: { kind: string; name: string; version?: string | null }[] | null; fileCount: number | null; pushedAt?: string | null; riskScore: number | null;
+}
+export interface MapNode { id: string; type: 'APP' | 'TECH'; label: string; domain: string | null; analysisId: number | null }
+export interface MapData { nodes: MapNode[]; edges: { from: string; to: string }[] }
+export interface Dashboard {
+  repoCount: number; analyzedCount: number; languages: Record<string, number>; frameworks: Record<string, number>;
+  vulnerableDependencies: number; criticalFindings: number; byDomain: Record<string, number>; byStack: Record<string, number>;
+  topRisks: { analysisId: number; repoName: string; riskScore: number; critical: number; high: number }[];
+}
+export interface UmlNode { mermaidId: string; fqn: string; filePath: string | null; line: number | null }
+export interface ClassUml { mermaid: string; nodes: UmlNode[]; truncated: boolean }
+export interface PackageUml { mermaid: string; nodes: UmlNode[]; cycles: string[][] }
+export interface SequenceUml { mermaid: string; uncertain: unknown[]; aiFormatted: boolean }
+export interface JavaPackage { name: string; typeCount: number; loc: number }
+export interface JavaEndpoint { id: number; method: string; path: string; controller: string; handler: string; file: string; line: number }
+export interface JavaType { fqn: string; name: string; kind: string; filePath: string; startLine: number; loc?: number | null; complexity?: number | null; fanIn?: number | null; fanOut?: number | null; layer?: string | null }
+export interface Source { filePath: string; line: number }
+export interface Architecture {
+  style: string; overview: string; modules: { name: string; responsibility: string; sources?: Source[]; unsourced?: boolean }[];
+  flows: { name: string; description: string; sources?: Source[]; unsourced?: boolean }[]; technologies: string[];
+  attentionPoints: { text: string; sources?: Source[]; unsourced?: boolean }[]; aiGenerated: boolean;
+}
+// Constats (qualité et sécurité) : champs tolérants, le backend les complète au fil des tâches.
+export interface Finding {
+  id: number; rule?: string; ruleId?: string; category?: string; severity: string; title?: string; message?: string;
+  filePath?: string | null; file?: string | null; line?: number | null; principle?: string | null; effort?: string | null;
+  evidence?: string | null; explanation?: string | null; exploitScenario?: string | null; scenario?: string | null;
+  fix?: string | null; remediation?: string | null; refactoringSteps?: string[] | null; steps?: string[] | null;
+  status?: string | null; statusComment?: string | null; aiQualified?: boolean | null; aiVerdict?: string | null;
+  verdict?: string | null; source?: string | null; extra?: unknown; [k: string]: unknown;
+}
+export interface Quality { findings: Finding[]; topComplex: JavaType[] }
+export interface Refactoring { steps: string[]; effort?: string; diff: string }
+export interface Vulnerability {
+  ecosystem?: string; name?: string; version?: string | null; cve?: string; id?: string; severity?: string; summary?: string;
+  fixedVersion?: string | null; fixed?: string | null; url?: string | null; sourceUrl?: string | null; publishedAt?: string | null; [k: string]: unknown;
+}
+export interface SecurityReport {
+  disclaimer: string; summary?: string | null; aiGenerated?: boolean; counts: Record<string, number>; findings: Finding[];
+  vulnerabilities: Vulnerability[]; vulnerabilityCounts?: Record<string, number>;
+  vulnerabilityCheck?: { checked: boolean; checkedAt?: string | null; error?: string | null };
+}
+export interface ChatSource { type: 'CODE' | 'FICHE' | 'FINDING'; label: string; analysisId: number | null; filePath?: string | null; line?: number | null }
+export interface ChatAnswer { answer: string; kind: 'FACT' | 'DEDUCTION' | 'NOT_FOUND'; sources: ChatSource[]; durationMs: number }
