@@ -26,7 +26,7 @@ Autres mesures : qualité déterministe `bankflow` 1 LONG_METHOD, 2 HIGH_COUPLIN
 
 ## Limites constatées
 
-- Le chat sans modèle manque 6 questions sur 18 (Q04, Q06, Q08 attendue « non trouvé », Q10, Q12, Q14, Q15 selon `chat-retrieval.md`, pour lesquelles la source attendue n'est pas dans les 8 premières ou ne se tranche pas) et ne détecte pas les réponses « non trouvé ».
+- Le chat sans modèle manque 6 questions sur 18 (Q04, Q06, Q10, Q12, Q14, Q15 : source attendue absente des 8 premières) et ne détecte pas les réponses « non trouvé » (Q08, Q17).
 - Le scan de sécurité signale aussi des secrets de moindre gravité dans des fichiers de test ; leur tri relève de la qualification IA et de la revue humaine, non mesurées.
 - Seule une partie des appels est résolue par le solveur de symboles (ex. 138 sur 776 pour `bankflow`), ce qui limite la précision des séquences ; le diagramme IA est contraint aux paires d'appels réelles.
 - Seul le Java est analysé en profondeur.
