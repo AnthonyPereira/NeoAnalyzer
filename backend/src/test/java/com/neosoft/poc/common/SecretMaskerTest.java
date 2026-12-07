@@ -15,6 +15,9 @@ class SecretMaskerTest {
 	void masksShortSecretFully() {
 		assertThat(SecretMasker.mask("abc")).isEqualTo("****");
 		assertThat(SecretMasker.mask(null)).isEqualTo("****");
+		assertThat(SecretMasker.mask("abcdefghijk")).isEqualTo("****");
+		assertThat(SecretMasker.maskInText("x github_pat_11ABCDEFG0abcdefghijklmnop_qrstuvwx"))
+				.doesNotContain("abcdefghijklmnop");
 	}
 
 	@Test

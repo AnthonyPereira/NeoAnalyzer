@@ -28,7 +28,7 @@ Variables du fichier `.env` (jamais commité, aucun secret dans `.env.example`) 
 | `LLM_MODEL` | nom du modèle |
 | `LLM_CONTEXT_TOKENS` | taille de contexte du modèle (défaut 32000) |
 | `LLM_OUTPUT_RESERVE` | tokens réservés à la réponse (défaut 4000) |
-| `LLM_JSON_MODE` | `false` si le modèle ne gère pas `response_format` JSON (défaut `true`) |
+| `LLM_JSON_MODE` | mettre `false` si l'endpoint refuse `response_format` (JSON mode) ; le JSON reste validé côté serveur (défaut `true`) |
 | `LLM_TIMEOUT_SECONDS` | délai d'attente d'un appel au modèle (défaut 60) |
 | `EMBEDDINGS_MODEL` | modèle d'embeddings, si disponible |
 | `POC_WORKSPACE_DIR` | dossier des clones locaux (défaut `workspace`) |

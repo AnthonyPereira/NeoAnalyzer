@@ -2,6 +2,8 @@ package com.neosoft.poc.common;
 
 import java.util.Map;
 
+import com.neosoft.poc.llm.LlmException;
+import com.neosoft.poc.llm.TokenBudgetExceededException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +47,18 @@ public class ApiExceptionHandler {
 	@ExceptionHandler(IllegalArgumentException.class)
 	public ResponseEntity<Map<String, String>> illegalArgument(IllegalArgumentException e) {
 		return body(HttpStatus.BAD_REQUEST, e.getMessage());
+	}
+
+	@ExceptionHandler(TokenBudgetExceededException.class)
+	public ResponseEntity<Map<String, String>> budget(TokenBudgetExceededException e) {
+		log.warn("Budget de tokens dépassé : {}", e.getMessage());
+		return body(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
+	}
+
+	@ExceptionHandler(LlmException.class)
+	public ResponseEntity<Map<String, String>> llm(LlmException e) {
+		log.warn("Erreur du modèle : {}", e.getMessage());
+		return body(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
 	}
 
 	@ExceptionHandler(Exception.class)

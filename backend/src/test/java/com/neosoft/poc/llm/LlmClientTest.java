@@ -166,4 +166,35 @@ class LlmClientTest {
 				new LlmCallContext(null, "TEST"))).isInstanceOf(LlmException.class);
 		f.server().verify();
 	}
+
+	@Test
+	void embedLogsOkAndChecksBudget() {
+		long id = IDS.incrementAndGet();
+		RestClient.Builder builder = RestClient.builder();
+		MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+		LlmClient client = new LlmClient(builder, mapper, validator, new TokenBudget(1000, 100), callLog,
+				"http://llm.test/v1", "", "test-model", "embed-model", true, 5, 1, false);
+		server.expect(requestTo("http://llm.test/v1/embeddings")).andRespond(withSuccess(
+				"{\"data\":[{\"embedding\":[0.5,1.5]}],\"usage\":{\"prompt_tokens\":3}}",
+				MediaType.APPLICATION_JSON));
+
+		float[] v = client.embed("bonjour", new LlmCallContext(id, "EMBED"));
+
+		assertThat(v).containsExactly(0.5f, 1.5f);
+		server.verify();
+		assertThat(rows(id)).extracting(r -> r.get("status")).containsExactly("OK");
+		assertThat(rows(id).get(0)).containsEntry("prompt_tokens", 3).containsEntry("model", "embed-model");
+
+		long id2 = IDS.incrementAndGet();
+		assertThatThrownBy(() -> client.embed("x".repeat(5000), new LlmCallContext(id2, "EMBED")))
+				.isInstanceOf(TokenBudgetExceededException.class);
+		assertThat(rows(id2)).extracting(r -> r.get("status")).containsExactly("BUDGET_EXCEEDED");
+	}
+
+	@Test
+	void nullContextIsAccepted() {
+		Fixture f = fixture();
+		f.server().expect(requestTo(URL)).andRespond(withSuccess(completion("ok"), MediaType.APPLICATION_JSON));
+		assertThat(f.client().chat(List.of(ChatMessage.user("q")), null)).isEqualTo("ok");
+	}
 }

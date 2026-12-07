@@ -24,6 +24,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
@@ -111,6 +112,7 @@ public class LlmClient {
 	}
 
 	public String chat(List<ChatMessage> messages, LlmCallContext ctx) {
+		ctx = orDefault(ctx);
 		requireConfigured();
 		Reply reply = complete(messages, false, ctx);
 		record(ctx, messages, reply, "OK", null);
@@ -118,6 +120,7 @@ public class LlmClient {
 	}
 
 	public <T> T chatJson(List<ChatMessage> messages, Class<T> type, LlmCallContext ctx) {
+		ctx = orDefault(ctx);
 		requireConfigured();
 		List<ChatMessage> sent = withSchemaInstruction(messages, type);
 		Reply reply = complete(sent, jsonMode, ctx);
@@ -145,17 +148,27 @@ public class LlmClient {
 		if (!embeddingsAvailable()) {
 			throw new LlmException("Embeddings non configurés : renseigner LLM_BASE_URL et EMBEDDINGS_MODEL dans .env");
 		}
-		String excerpt = excerpt(List.of(ChatMessage.user(text)));
+		ctx = orDefault(ctx);
+		List<ChatMessage> msgs = List.of(ChatMessage.user(text));
+		String excerpt = excerpt(msgs);
+		int estimated = TokenBudget.estimate(msgs);
+		checkBudget(estimated, ctx, excerpt);
 		Map<String, Object> body = Map.of("model", embeddingsModel, "input", text);
-		JsonNode json = post("/embeddings", body, embeddingsModel, ctx, excerpt, -1);
+		long start = System.currentTimeMillis();
+		JsonNode json = post("/embeddings", body, embeddingsModel, ctx, excerpt, estimated);
+		long duration = System.currentTimeMillis() - start;
 		JsonNode vector = json.path("data").path(0).path("embedding");
 		if (!vector.isArray() || vector.isEmpty()) {
+			callLog.insert(ctx.analysisId(), ctx.purpose(), embeddingsModel, estimated, null, duration, "ERROR",
+					"Réponse d'embeddings illisible", excerpt);
 			throw new LlmException("Réponse d'embeddings illisible");
 		}
 		float[] result = new float[vector.size()];
 		for (int i = 0; i < result.length; i++) {
 			result[i] = (float) vector.get(i).asDouble();
 		}
+		callLog.insert(ctx.analysisId(), ctx.purpose(), embeddingsModel,
+				json.path("usage").path("prompt_tokens").asInt(estimated), null, duration, "OK", null, excerpt);
 		return result;
 	}
 
@@ -171,13 +184,7 @@ public class LlmClient {
 	private Reply complete(List<ChatMessage> messages, boolean json, LlmCallContext ctx) {
 		String excerpt = excerpt(messages);
 		int estimated = TokenBudget.estimate(messages);
-		if (estimated > budget.inputBudget()) {
-			String msg = "Budget de tokens dépassé : " + estimated + " estimés pour " + budget.inputBudget()
-					+ " autorisés";
-			callLog.insert(ctx.analysisId(), ctx.purpose(), model, estimated, null, 0, "BUDGET_EXCEEDED", msg,
-					excerpt);
-			throw new TokenBudgetExceededException(msg);
-		}
+		checkBudget(estimated, ctx, excerpt);
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("model", model);
 		body.put("messages", messages.stream().map(m -> Map.of("role", m.role(), "content", m.content())).toList());
@@ -201,6 +208,20 @@ public class LlmClient {
 		return new Reply(content, promptTokens, completionTokens, duration);
 	}
 
+	private void checkBudget(int estimated, LlmCallContext ctx, String excerpt) {
+		if (estimated > budget.inputBudget()) {
+			String msg = "Budget de tokens dépassé : " + estimated + " estimés pour " + budget.inputBudget()
+					+ " autorisés";
+			callLog.insert(ctx.analysisId(), ctx.purpose(), model, estimated, null, 0, "BUDGET_EXCEEDED", msg,
+					excerpt);
+			throw new TokenBudgetExceededException(msg);
+		}
+	}
+
+	private static LlmCallContext orDefault(LlmCallContext ctx) {
+		return ctx == null ? new LlmCallContext(null, "inconnu") : ctx;
+	}
+
 	/** POST avec 3 reprises (réseau, 5xx, 429). En cas d'échec final : ligne ERROR + LlmException. */
 	private JsonNode post(String path, Object body, String modelName, LlmCallContext ctx, String excerpt,
 			int estimatedTokens) {
@@ -217,6 +238,10 @@ public class LlmClient {
 					req = req.header("Authorization", "Bearer " + apiKey);
 				}
 				String response = req.body(payload).retrieve().body(String.class);
+				if (response == null || response.isBlank()) {
+					fail(ctx, modelName, estimatedTokens, start, excerpt, "réponse vide");
+					throw new LlmException("Réponse du modèle vide");
+				}
 				return mapper.readTree(response);
 			}
 			catch (RestClientResponseException e) {
@@ -236,13 +261,23 @@ public class LlmClient {
 				quota = false;
 				lastError = "erreur réseau : " + e.getClass().getSimpleName();
 			}
+			catch (RestClientException e) {
+				fail(ctx, modelName, estimatedTokens, start, excerpt, "erreur HTTP : " + e.getClass().getSimpleName());
+				throw new LlmException("Appel au modèle impossible (" + e.getClass().getSimpleName() + ")");
+			}
 			catch (JacksonException e) {
 				fail(ctx, modelName, estimatedTokens, start, excerpt, "réponse non JSON");
 				throw new LlmException("Réponse du modèle illisible");
 			}
 			if (attempt < MAX_RETRIES) {
 				log.warn("Appel au modèle en échec ({}), reprise {}/{}", lastError, attempt + 1, MAX_RETRIES);
-				sleep(waitMs);
+				try {
+					sleep(waitMs);
+				}
+				catch (LlmException e) {
+					fail(ctx, modelName, estimatedTokens, start, excerpt, "appel interrompu");
+					throw e;
+				}
 			}
 		}
 		fail(ctx, modelName, estimatedTokens, start, excerpt, lastError);

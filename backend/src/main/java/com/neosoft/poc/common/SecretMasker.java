@@ -16,9 +16,9 @@ public final class SecretMasker {
 	private SecretMasker() {
 	}
 
-	/** "sk-live-abc123def9f2" devient "sk-****9f2" ; moins de 8 caractères : "****". */
+	/** "sk-live-abc123def9f2" devient "sk-****9f2" ; moins de 12 caractères : "****". */
 	public static String mask(String secret) {
-		if (secret == null || secret.length() < 8) {
+		if (secret == null || secret.length() < 12) {
 			return "****";
 		}
 		return secret.substring(0, 3) + "****" + secret.substring(secret.length() - 3);
