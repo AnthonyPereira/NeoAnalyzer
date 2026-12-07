@@ -42,11 +42,13 @@ public class ChatService {
     private static final Pattern VULN = Pattern.compile(
             "^quel(?:le)?s?\\s+(?:applis?|applications?|projets?|depots?)\\b.*\\b(?:dependance|librairie|bibliotheque|composant)s?\\b.*\\bvulnerables?\\b.*");
     private static final Pattern COUNT_REPOS = Pattern.compile("\\bcombien\\s+(?:de\\s+)?(?:depots?|projets?|applications?|applis?|repos?)\\b");
+    private static final Pattern COUNT_USING = Pattern.compile(
+            "^combien\\s+(?:de\\s+)?(?:projets?|applications?|applis?|depots?|repos?)\\s+(?:utilisent|utilise|contiennent|embarquent)\\s+(.+?)\\s*\\??$");
     private static final Pattern MANAGES = Pattern.compile(
             "^quel(?:le)?s?\\s+(?:applications?|applis?|projets?)\\s+(?:gere|gerent|traite|traitent)\\s+(?:les\\s+|la\\s+|le\\s+|l'|des\\s+|du\\s+)?(.+?)\\s*\\??$");
     private static final Pattern USING = Pattern.compile(
             "^quel(?:le)?s?\\s+(?:sont\\s+les\\s+)?(?:projets?|applications?|applis?|depots?|repos?)\\s+"
-                    + "(?:utilisent|utilise|ont|avec|contiennent|embarquent|reposent\\s+sur|sont\\s+en)\\s+(.+?)\\s*\\??$");
+                    + "(?:utilisent|utilise|contiennent|embarquent|reposent\\s+sur|sont\\s+en|ont\\s+(?:un|une)\\s+front(?:-?end)?)\\s+(.+?)\\s*\\??$");
     private static final Pattern ENDPOINTS = Pattern.compile("^quel(?:le)?s?\\s+(?:sont\\s+(?:tous\\s+)?)?(?:les\\s+)?endpoints?\\b(.*)$");
     private static final Pattern CLASSES = Pattern.compile("\\bcombien\\s+(?:de\\s+)?(?:classes|types)\\b");
     private static final Pattern FINDINGS = Pattern.compile(
@@ -77,7 +79,7 @@ public class ChatService {
             Map.entry("fois", List.of("idempotency")), Map.entry("role", List.of("role")), Map.entry("deux", List.of("two", "totp")),
             Map.entry("facteurs", List.of("totp", "2fa")), Map.entry("routes", List.of("requestMatchers")), Map.entry("administrateurs", List.of("admin")));
 
-    private record Candidate(long id, String kind, String label, String filePath, Integer start, Integer end, String content, long analysisId) {
+    record Candidate(long id, String kind, String label, String filePath, Integer start, Integer end, String content, long analysisId) {
         ChatSource source() {
             return new ChatSource(kind, label, analysisId, filePath, start);
         }
@@ -124,6 +126,9 @@ public class ChatService {
         if (VULN.matcher(q).matches()) {
             return vulnerableApps(q);
         }
+        if ((m = COUNT_USING.matcher(q)).matches()) {
+            return reposUsing(cleanTech(m.group(1)), true);
+        }
         if (COUNT_REPOS.matcher(q).find()) {
             return countRepos();
         }
@@ -131,7 +136,7 @@ public class ChatService {
             return whoManages(m.group(1));
         }
         if ((m = USING.matcher(q)).matches()) {
-            return reposUsing(cleanTech(m.group(1)));
+            return reposUsing(cleanTech(m.group(1)), false);
         }
         if (analysisId != null) {
             if ((m = ENDPOINTS.matcher(q)).matches() && endpointsRemainderIsEmpty(m.group(1), analysisId)) {
@@ -154,12 +159,14 @@ public class ChatService {
         return s.replaceAll("[?.!]+$", "").trim();
     }
 
-    private ChatResponse reposUsing(String tech) {
+    /** Null si rien n'est trouvé : on retombe sur la recherche (jamais d'absence affirmée en FACT). */
+    private ChatResponse reposUsing(String tech, boolean count) {
         List<InventoryQueries.TechUsage> usage = inventory.reposUsing(tech);
         if (usage.isEmpty()) {
-            return fact("Aucun projet analysé n'utilise « " + tech + " ».", List.of());
+            return null;
         }
-        StringBuilder sb = new StringBuilder("Projets utilisant « " + tech + " » (" + usage.size() + ") :");
+        StringBuilder sb = new StringBuilder((count ? usage.size() + " projet(s) utilisent « " + tech + " » :"
+                : "Projets utilisant « " + tech + " » (" + usage.size() + ") :"));
         List<ChatSource> src = new ArrayList<>();
         for (InventoryQueries.TechUsage u : usage) {
             sb.append("\n- ").append(u.repoName());
@@ -379,6 +386,13 @@ public class ChatService {
         }
     }
 
+    /** Erreur SQL de la recherche (distincte de l'absence de résultat). */
+    static class SearchException extends RuntimeException {
+        SearchException(String m) {
+            super(m);
+        }
+    }
+
     List<Candidate> search(String question, Long analysisId) {
         String fts = buildFtsQuery(question);
         if (fts == null) {
@@ -387,16 +401,16 @@ public class ChatService {
         String sql = "SELECT c.id, c.kind, c.label, c.file_path, c.start_line, c.end_line, c.content, c.analysis_id "
                 + "FROM chat_fts JOIN chat_chunks c ON c.id = chat_fts.chunk_id WHERE chat_fts MATCH ? "
                 + (analysisId != null ? "AND chat_fts.analysis_id = ? "
-                        : "AND chat_fts.analysis_id IN (SELECT MAX(id) FROM analyses GROUP BY repo_id) ")
+                        : "AND chat_fts.analysis_id IN (SELECT MAX(id) FROM analyses WHERE status = 'DONE' GROUP BY repo_id) ")
                 + "ORDER BY bm25(chat_fts, 1.0, 3.0) LIMIT " + CANDIDATES;
         List<Candidate> cands;
         try {
             Object[] args = analysisId != null ? new Object[] {fts, analysisId} : new Object[] {fts};
             cands = jdbc.query(sql, (rs, i) -> new Candidate(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
                     (Integer) rs.getObject(5), (Integer) rs.getObject(6), rs.getString(7), rs.getLong(8)), args);
-        } catch (Exception e) {
-            log.warn("Recherche plein texte impossible : {}", e.getMessage());
-            return List.of();
+        } catch (org.springframework.dao.DataAccessException e) {
+            log.error("Recherche plein texte impossible : {}", e.getMessage());
+            throw new SearchException(e.getMessage());
         }
         if (cands.size() > 1 && llm.embeddingsAvailable()) {
             cands = rerank(question, cands, analysisId);
@@ -422,7 +436,7 @@ public class ChatService {
                 Candidate c = cands.get(i);
                 double lexical = (double) (cands.size() - i) / cands.size();
                 float[] v = vecs.get(c.id());
-                score.put(c, 0.5 * lexical + 0.5 * (v == null ? 0 : Math.max(0, cosine(qv, v))));
+                score.put(c, v == null ? lexical : 0.5 * lexical + 0.5 * Math.max(0, cosine(qv, v)));
             }
             return score.entrySet().stream().sorted((a, b) -> Double.compare(b.getValue(), a.getValue())).map(Map.Entry::getKey).toList();
         } catch (Exception e) {
@@ -445,7 +459,12 @@ public class ChatService {
     // ---------------------------------------------------------------- réponse
 
     private ChatResponse answerFromSearch(String question, Long analysisId) {
-        List<Candidate> found = search(question, analysisId);
+        List<Candidate> found;
+        try {
+            found = search(question, analysisId);
+        } catch (SearchException e) {
+            return new ChatResponse("Erreur de recherche : l'index n'a pas pu être interrogé.", "NOT_FOUND", List.of(), 0);
+        }
         if (found.isEmpty()) {
             return notFound();
         }
@@ -464,9 +483,9 @@ public class ChatService {
         StringBuilder ex = new StringBuilder();
         List<Candidate> sent = new ArrayList<>();
         for (Candidate c : found) {
-            String loc = c.filePath() != null ? c.filePath() + (c.start() != null ? ":" + c.start() + "-" + c.end() : "") : "fiche " + c.label();
+            String loc = SecretMasker.maskInText(c.filePath() != null ? c.filePath() + (c.start() != null ? ":" + c.start() + "-" + c.end() : "") : "fiche " + c.label());
             String text = c.content().length() > EXCERPT_CHARS ? c.content().substring(0, EXCERPT_CHARS) : c.content();
-            String block = "[" + (sent.size() + 1) + "] (" + c.kind() + ") " + loc + "\n" + text + "\n\n";
+            String block = "[" + (sent.size() + 1) + "] (" + c.kind() + ") " + loc + "\n" + SecretMasker.maskInText(text) + "\n\n";
             if (TokenBudget.estimate(block) > room) {
                 break;
             }
@@ -477,8 +496,14 @@ public class ChatService {
         if (sent.isEmpty()) {
             return notFound();
         }
-        ChatAnswer a = llm.chatJson(List.of(ChatMessage.system(system), ChatMessage.user(head + ex)), ChatAnswer.class,
-                new LlmCallContext(analysisId, "chat"));
+        ChatAnswer a;
+        try {
+            a = llm.chatJson(List.of(ChatMessage.system(system), ChatMessage.user(head + ex)), ChatAnswer.class,
+                    new LlmCallContext(analysisId, "chat"));
+        } catch (com.neosoft.poc.llm.LlmException e) {
+            return new ChatResponse("Le modèle n'a pas pu répondre : " + SecretMasker.maskInText(String.valueOf(e.getMessage())),
+                    "NOT_FOUND", sent.stream().map(Candidate::source).toList(), 0);
+        }
         List<ChatSource> used = new ArrayList<>();
         Set<Integer> seen = new LinkedHashSet<>();
         for (Integer i : a.usedSources()) {

@@ -32,7 +32,7 @@ public class ChatIndexStep implements AnalysisStep {
     static final int MAX_METHOD_CHARS = 1500;
     static final int BLOCK_LINES = 60;
     private static final long MAX_FILE_BYTES = 400_000;
-    private static final int MAX_EMBEDDED = 3000;
+    private static final int MAX_EMBEDDED = 800;
     private static final Set<String> TEXT_EXT = Set.of("ts", "html", "properties", "yml", "yaml", "sql", "md", "xml", "gradle",
             "js", "scss", "css", "sh", "toml", "txt", "conf", "env", "kt", "py", "cs", "php", "c", "cpp", "h");
 
@@ -116,8 +116,8 @@ public class ChatIndexStep implements AnalysisStep {
             return;
         }
         try {
-            List<Object[]> rows = jdbc.query("SELECT id, content FROM chat_chunks WHERE analysis_id = ? ORDER BY id LIMIT " + MAX_EMBEDDED,
-                    (rs, i) -> new Object[] {rs.getLong(1), rs.getString(2)}, analysisId);
+            List<Object[]> rows = pickForEmbedding(jdbc.query("SELECT id, content, kind, file_path FROM chat_chunks WHERE analysis_id = ? ORDER BY id",
+                    (rs, i) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)}, analysisId));
             LlmCallContext cc = new LlmCallContext(analysisId, "chat-index");
             int failures = 0;
             List<Object[]> batch = new ArrayList<>();
@@ -140,6 +140,30 @@ public class ChatIndexStep implements AnalysisStep {
         } catch (Exception e) {
             log.warn("Embeddings du chat ignorés : {}", e.getMessage());
         }
+    }
+
+    /** Plafond de MAX_EMBEDDED : fiches et constats d'abord, puis un chunk non-Java sur trois (mélange). */
+    static List<Object[]> pickForEmbedding(List<Object[]> all) {
+        List<Object[]> first = new ArrayList<>();
+        List<Object[]> java = new ArrayList<>();
+        List<Object[]> other = new ArrayList<>();
+        for (Object[] r : all) {
+            String file = (String) r[3];
+            if (!"CODE".equals(r[2])) {
+                first.add(r);
+            } else if (file != null && file.endsWith(".java")) {
+                java.add(r);
+            } else {
+                other.add(r);
+            }
+        }
+        List<Object[]> out = new ArrayList<>(first.subList(0, Math.min(first.size(), MAX_EMBEDDED)));
+        int ji = 0, oi = 0, n = 0;
+        while (out.size() < MAX_EMBEDDED && (ji < java.size() || oi < other.size())) {
+            boolean takeOther = (n++ % 3 == 2 && oi < other.size()) || ji >= java.size();
+            out.add(takeOther ? other.get(oi++) : java.get(ji++));
+        }
+        return out;
     }
 
     private void flush(List<Object[]> batch) {
@@ -258,11 +282,12 @@ public class ChatIndexStep implements AnalysisStep {
     }
 
     private List<String> readLines(Path dir, String rel) {
+        // le texte complet est masqué avant tout découpage (un secret ne peut pas être coupé entre deux blocs)
         try {
-            return Files.readAllLines(dir.resolve(rel), StandardCharsets.UTF_8);
+            return mask(Files.readString(dir.resolve(rel), StandardCharsets.UTF_8)).lines().toList();
         } catch (Exception e) {
             try {
-                return Files.readAllLines(dir.resolve(rel), StandardCharsets.ISO_8859_1);
+                return mask(Files.readString(dir.resolve(rel), StandardCharsets.ISO_8859_1)).lines().toList();
             } catch (Exception e2) {
                 return List.of();
             }

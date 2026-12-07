@@ -74,7 +74,7 @@ class ChatTest {
         r = chat.ask("Quelles applications utilisent quuxlib ?", null);
         assertTrue(r.answer().contains(n));
         r = chat.ask("Quels projets utilisent Cobol-Inexistant ?", null);
-        assertTrue(r.answer().contains("Aucun"));
+        assertEquals("NOT_FOUND", r.kind());
 
         r = chat.ask("Combien de dépôts sont analysés ?", null);
         int total = jdbc.queryForObject("SELECT count(*) FROM repos", Integer.class);
@@ -243,5 +243,61 @@ class ChatTest {
                 .andExpect(jsonPath("$[0]").value("Où est géré(e) Order ?"))
                 .andExpect(jsonPath("$[4]").value("Où est calculé computeTotal ?"))
                 .andExpect(jsonPath("$.length()").value(5));
+    }
+
+    @Test
+    void countUsingAndUnknownTechFallBackToSearch() {
+        String n = "cu" + System.nanoTime();
+        long an = newAnalysis(n);
+        jdbc.update("INSERT INTO repo_stack(analysis_id, kind, name, version, source_file) VALUES (?, 'FRAMEWORK', 'Blorptech', '2', 'pom.xml')", an);
+        ChatResponse r = chat.ask("Combien de projets utilisent Blorptech ?", null);
+        assertEquals("FACT", r.kind());
+        assertTrue(r.answer().startsWith("1 projet(s) utilisent") && r.answer().contains(n), r.answer());
+        r = chat.ask("Quels projets ont des tests ?", null);
+        assertFalse(r.answer().startsWith("Aucun projet"));
+        assertEquals("NOT_FOUND", r.kind());
+        verifyNoInteractions(llm);
+    }
+
+    @Test
+    void globalSearchUsesLatestDoneAnalysisOnly() {
+        long an = newAnalysis("lt" + System.nanoTime());
+        long repoId = jdbc.queryForObject("SELECT repo_id FROM analyses WHERE id = ?", Long.class, an);
+        chunk(an, "CODE", "x.Old", "x/Old.java", 1, "class Quasarbeam {}");
+        jdbc.update("INSERT INTO analyses(repo_id, status, commit_sha) VALUES (?, 'FAILED', 'z')", repoId);
+        long failed = jdbc.queryForObject("SELECT max(id) FROM analyses", Long.class);
+        chunk(failed, "CODE", "x.New", "x/New.java", 1, "class Quasarbeam {}");
+        List<ChatService.Candidate> res = chat.search("Quasarbeam", null);
+        assertEquals(1, res.size());
+        assertEquals(an, res.get(0).analysisId());
+    }
+
+    @Test
+    void specialCharactersEmptyIndexAndLlmFailure() {
+        long empty = newAnalysis("em" + System.nanoTime());
+        assertEquals("NOT_FOUND", chat.ask("Où est le login ?", empty).kind());
+        long an = newAnalysis("sp" + System.nanoTime());
+        chunk(an, "CODE", "x.Billing#invoiceTotal", "x/Billing.java", 10, "double invoiceTotal() { return 1; }");
+        for (String q : List.of("\"invoiceTotal\" *", "NEAR(invoiceTotal, x) AND OR", "col:invoiceTotal \"", "invoiceTotal* -x ^y (")) {
+            ChatResponse r = chat.ask(q, an);
+            assertFalse(r.answer().startsWith("Erreur de recherche"), q);
+        }
+        when(llm.isConfigured()).thenReturn(true);
+        when(llm.chatJson(any(), any(), any())).thenThrow(new com.neosoft.poc.llm.LlmException("boom"));
+        ChatResponse r = chat.ask("Où est calculé invoiceTotal ?", an);
+        assertEquals("NOT_FOUND", r.kind());
+        assertTrue(r.answer().startsWith("Le modèle n'a pas pu répondre : boom"));
+        assertFalse(r.sources().isEmpty());
+    }
+
+    @Test
+    void embeddingSelectionMixesNonJavaOneInThree() {
+        List<Object[]> all = new java.util.ArrayList<>();
+        for (int i = 0; i < 2000; i++) {
+            all.add(new Object[] {(long) i, "c", "CODE", i % 2 == 0 ? "a/B.java" : "a/b.ts"});
+        }
+        List<Object[]> picked = ChatIndexStep.pickForEmbedding(all);
+        assertEquals(800, picked.size());
+        assertEquals("a/b.ts", picked.get(2)[3].toString().endsWith(".ts") ? "a/b.ts" : "x");
     }
 }
