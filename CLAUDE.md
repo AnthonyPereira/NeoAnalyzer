@@ -31,7 +31,7 @@ Langue : documentation, UI, messages et commentaires en **français**. Code (nom
 - Backend : `cd backend && ./mvnw spring-boot:run` (port 8080) ; tests : `./mvnw test`.
 - Front : `cd frontend && npm install && npm start` (port 4200, proxy `/api` → 8080).
 - Démo (un seul serveur) : `cd frontend && npm ci && npx ng build`, puis `cd backend && ./mvnw spring-boot:run` → http://localhost:8080 (front lu dans `frontend/dist/frontend/browser/`). `POC_DEMO_MODE=true` dans `.env` active la bascule du chat sur `demo/chat-answers.json` après `POC_CHAT_TIMEOUT_SECONDS` (défaut 20) ; `POC_DEMO_RECORD=true` enregistre les réponses.
-- Préparer les analyses de démo : `cd backend && ./mvnw -q spring-boot:run -Dspring-boot.run.arguments=--poc.task=prepare-demo` (clones `ecommerce` et `bankflow` sur `poc-security-demo` sous `POC_GT_DIR`, défaut `../workspace/gt` ; port 8080 libre).
+- Préparer les analyses de démo : `mkdir -p data` (à la racine : SQLite ne crée pas le dossier), puis `cd backend && ./mvnw -q spring-boot:run -Dspring-boot.run.arguments=--poc.task=prepare-demo` (clones `ecommerce` et `bankflow` sur `poc-security-demo` sous `POC_GT_DIR`, défaut `../workspace/gt` ; port 8080 libre).
 - Banc d'évaluation (S1–S6) : même commande avec `--poc.task=bench` → `eval/results/bench-AAAA-MM-JJ.md`.
 - Tests sur dépôts réels (si `workspace/gt` existe) : `./mvnw test` ; régénérer `eval/results/` : `./mvnw test -Deval.write=true` ; OSV réel : `-Dosv.live=true`.
 
