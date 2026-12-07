@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.neosoft.poc.inventory.StackDetector.StackItem;
 import org.slf4j.Logger;
@@ -56,13 +57,13 @@ public class EolChecker {
         Map<String, JsonNode> cache = new HashMap<>();
         for (StackItem item : stack) {
             String product = PRODUCTS.get(item.name());
-            if (product == null || item.version() == null || !"FRAMEWORK RUNTIME".contains(item.kind())) {
+            if (product == null || item.version() == null || !Set.of("FRAMEWORK", "RUNTIME").contains(item.kind())) {
                 continue;
             }
             String url = BASE_URL + product + ".json";
             String now = Instant.now().toString();
             JsonNode cycles = cache.computeIfAbsent(url, this::fetch);
-            out.add(evaluate(item.name(), item.version(), url, now, cycles));
+            out.add(evaluate(item.name(), item.version().startsWith("1.") ? item.version().substring(2) : item.version(), url, now, cycles));
         }
         return out;
     }

@@ -147,6 +147,9 @@ class InventoryDbTest {
             jdbc.update("INSERT INTO findings(analysis_id, category, rule, title, severity, status, created_at) VALUES (?, 'SECURITY', 'R', 't', ?, ?, 'now')",
                     analysisId, f[0], f[1]);
         }
+        for (int i = 0; i < 300; i++) {  // score très élevé : reste dans le top 5 malgré une base partagée
+            jdbc.update("INSERT INTO findings(analysis_id, category, rule, title, severity, status, created_at) VALUES (?, 'SECURITY', 'R', 't', 'CRITICAL', 'TODO', 'now')", analysisId);
+        }
         jdbc.update("INSERT INTO findings(analysis_id, category, rule, title, severity, status, created_at) VALUES (?, 'QUALITY', 'R', 't', 'CRITICAL', 'TODO', 'now')", analysisId);
         jdbc.update("INSERT INTO vulnerabilities(analysis_id, ecosystem, name, version, vuln_id, severity) VALUES (?, 'Maven', 'a:b', '1.0', 'CVE-1', 'LOW')", analysisId);
 
@@ -164,7 +167,7 @@ class InventoryDbTest {
 
         mvc.perform(get("/api/inventory/catalog")).andExpect(status().isOk());
         Map<String, Object> entry = queries.catalog().stream().filter(m -> repoName.equals(m.get("name"))).findFirst().orElseThrow();
-        assertEquals(16, entry.get("riskScore"));   // 10 + 5 + 1 (faux positif et QUALITY exclus)
+        assertEquals(3016, entry.get("riskScore"));   // 10*301 + 5 + 1 (faux positif et QUALITY exclus)
         assertEquals("Banque", entry.get("domain"));
         assertEquals(1, ((Number) entry.get("fileCount")).intValue());
         assertEquals(analysisId, ((Number) entry.get("analysisId")).longValue());
@@ -184,7 +187,7 @@ class InventoryDbTest {
            .andExpect(jsonPath("$.byDomain.Banque").isNumber())
            .andExpect(jsonPath("$.criticalFindings").isNumber())
            .andExpect(jsonPath("$.vulnerableDependencies").isNumber())
-           .andExpect(jsonPath("$.topRisks[?(@.analysisId==" + analysisId + ")].riskScore", hasItem(16)));
+           .andExpect(jsonPath("$.topRisks[?(@.analysisId==" + analysisId + ")].riskScore", hasItem(3016)));
 
         List<InventoryQueries.TechUsage> usage = queries.reposUsing("spring boot");
         assertTrue(usage.stream().anyMatch(u -> u.repoName().equals(repoName) && "3.3.0".equals(u.version())

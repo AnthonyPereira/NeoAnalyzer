@@ -123,7 +123,8 @@ public class StackDetector {
         if (Files.size(p) > MAX_BYTES) {
             return "";
         }
-        return new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
+        String text = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
+        return text.startsWith("﻿") ? text.substring(1) : text;
     }
 
     static Integer lineOf(String content, String needle) {
@@ -306,32 +307,36 @@ public class StackDetector {
             p.ancestors = anc;
         }
         for (PomInfo p : poms) {
-            acc.stack("BUILD", "Maven", null, p.path, 1);
-            StackItem boot = springBoot(p);
-            if (boot != null) {
-                acc.stack("FRAMEWORK", BOOT, boot.version(), boot.sourceFile(), boot.sourceLine());
-            }
-            for (String key : List.of("maven.compiler.release", "java.version", "maven.compiler.source",
-                    "maven.compiler.target")) {
-                String v = resolve(p, "${" + key + "}");
-                if (v != null) {
-                    PomInfo owner = p.chain().stream().filter(c -> c.props.containsKey(key)).findFirst().orElse(p);
-                    acc.stack("RUNTIME", "Java", normalizeJava(v), owner.path, lineOf(owner.content, "<" + key + ">"));
-                    break;
+            try {
+                acc.stack("BUILD", "Maven", null, p.path, 1);
+                StackItem boot = springBoot(p);
+                if (boot != null) {
+                    acc.stack("FRAMEWORK", BOOT, boot.version(), boot.sourceFile(), boot.sourceLine());
                 }
-            }
-            for (RawDep d : p.deps) {
-                String version = d.version() != null ? resolve(p, d.version()) : managedVersion(p, d.name());
-                boolean bootDep = "org.springframework.boot".equals(d.group());
-                if (version == null && d.version() == null && boot != null && bootDep) {
-                    version = boot.version();
+                for (String key : List.of("maven.compiler.release", "java.version", "maven.compiler.source",
+                        "maven.compiler.target")) {
+                    String v = resolve(p, "${" + key + "}");
+                    if (v != null) {
+                        PomInfo owner = p.chain().stream().filter(c -> c.props.containsKey(key)).findFirst().orElse(p);
+                        acc.stack("RUNTIME", "Java", normalizeJava(v), owner.path, lineOf(owner.content, "<" + key + ">"));
+                        break;
+                    }
                 }
-                if (boot == null && bootDep) {
-                    // pas de parent/BOM Spring Boot : on déduit la version d'un starter à version explicite
-                    acc.stack("FRAMEWORK", BOOT, d.artifact().startsWith("spring-boot-starter") ? version : null, p.path, d.line());
+                for (RawDep d : p.deps) {
+                    String version = d.version() != null ? resolve(p, d.version()) : managedVersion(p, d.name());
+                    boolean bootDep = "org.springframework.boot".equals(d.group());
+                    if (version == null && d.version() == null && boot != null && bootDep) {
+                        version = boot.version();
+                    }
+                    if (boot == null && bootDep) {
+                        // pas de parent/BOM Spring Boot : on déduit la version d'un starter à version explicite
+                        acc.stack("FRAMEWORK", BOOT, d.artifact().startsWith("spring-boot-starter") ? version : null, p.path, d.line());
+                    }
+                    acc.dep("Maven", d.name(), version, d.scope() == null ? "compile" : d.scope(), p.path, d.line());
+                    classifyJava(acc, d.group(), d.artifact(), version, p.path, d.line());
                 }
-                acc.dep("Maven", d.name(), version, d.scope() == null ? "compile" : d.scope(), p.path, d.line());
-                classifyJava(acc, d.group(), d.artifact(), version, p.path, d.line());
+            } catch (Exception e) {
+                log.warn("pom ignoré {} : {}", p.path, e.toString());
             }
         }
     }

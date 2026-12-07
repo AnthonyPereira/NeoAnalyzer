@@ -74,7 +74,7 @@ public class DomainStep implements AnalysisStep {
         StringBuilder sb = new StringBuilder();
         sb.append("Dépôt : ").append(ctx.repoName()).append("\n\n");
         sb.append("## README (début)\n").append(readme(ctx)).append("\n\n");
-        sb.append("## Arborescence (profondeur 3)\n").append(tree(ctx.files())).append("\n\n");
+        sb.append("## Arborescence (profondeur 3)\n").append(SecretMasker.maskInText(tree(ctx.files()))).append("\n\n");
         sb.append("## Stack détectée\n");
         for (Map<String, Object> r : jdbc.queryForList(
                 "SELECT kind, name, version FROM repo_stack WHERE analysis_id = ? AND kind <> 'CICD' ORDER BY id",
@@ -102,7 +102,8 @@ public class DomainStep implements AnalysisStep {
         try {
             Path p = ctx.repoDir().resolve(path);
             String text = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
-            return SecretMasker.maskInText(text.length() > 3000 ? text.substring(0, 3000) : text);
+            String masked = SecretMasker.maskInText(text);
+            return masked.length() > 3000 ? masked.substring(0, 3000) : masked;
         } catch (Exception e) {
             return "(README illisible)";
         }
