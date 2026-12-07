@@ -30,7 +30,7 @@ type SortKey = 'name' | 'domain' | 'fileCount' | 'pushedAt' | 'riskScore';
           @for (r of rows(); track r.repoId) {
             <tr>
               <td>@if (r.analysisId) { <a [routerLink]="['/analyses', r.analysisId]">{{ r.name }}</a> } @else { {{ r.name }} <span class="muted">(non analysé)</span> } @if (r.private) { <span class="badge">privé</span> }
-                @if (r.summary) { <div class="preview muted" [title]="r.summary"><span class="badge ai">IA</span> {{ preview(r.summary) }}</div> }</td>
+                @if (r.summary) { <div class="preview muted" [title]="r.summary"><span class="badge ai">IA</span> {{ r.summary }}</div> }</td>
               <td>{{ r.domain ?? '—' }}</td>
               <td>@for (s of r.stack ?? []; track $index) { <span class="badge">{{ s.name }}@if (s.version) { {{ s.version }} }</span> }</td>
               <td>{{ r.fileCount ?? '—' }}</td><td>{{ r.pushedAt ? (r.pushedAt.slice(0, 10)) : '—' }}</td>
@@ -64,6 +64,5 @@ export class CatalogPage {
   constructor() { inject(ApiService).catalog().subscribe({ next: (c) => this.all.set(c), error: () => undefined }); }
   sortBy(key: SortKey) { this.sort.update((s) => ({ key, dir: s.key === key ? (-s.dir as 1 | -1) : 1 })); }
   arrow(k: SortKey) { const s = this.sort(); return s.key === k ? (s.dir === 1 ? '▲' : '▼') : ''; }
-  preview(s: string) { return s === 'indéterminé' ? 'Résumé indéterminé' : s.length > 160 ? s.slice(0, 157).trimEnd() + '…' : s; }
   riskClass(n: number) { return 'sev ' + (n >= 50 ? 'sev-critical' : n >= 20 ? 'sev-high' : n > 0 ? 'sev-medium' : 'sev-low'); }
 }

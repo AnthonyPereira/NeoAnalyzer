@@ -16,9 +16,9 @@ import { RouterLink } from '@angular/router';
         <div class="card">
           <p>{{ p.summary }}</p>
           <h3>Résumé détaillé</h3>
-          @if (!p.detailedSummary) { <p class="muted">Non disponible pour cette analyse (antérieure au résumé détaillé) : relancer l'analyse.</p> }
-          @else if (p.detailedSummary === 'indéterminé') { <p class="muted">Indéterminé : ni README ni code exploitable.</p> }
-          @else { @for (para of paragraphs(p.detailedSummary); track $index) { <p>{{ para }}</p> } }
+          @if (p.undetermined) { <p class="muted">Indéterminé : ni README ni code exploitable.</p> }
+          @else if (!p.detailedSummary) { <p class="muted">Non disponible pour cette analyse (antérieure au résumé détaillé) : relancer l'analyse.</p> }
+          @else { @for (para of splitParagraphs(p.detailedSummary); track $index) { <p>{{ para }}</p> } }
           @if (p.hasArchitectureSummary) { <p><a [routerLink]="[]" [queryParams]="{ tab: 'architecture' }">Voir le résumé d'architecture Java →</a></p> }
           @if (p.commitSha) { <p class="muted">Commit analysé : <code>{{ p.commitSha.slice(0, 10) }}</code></p> }
           <p><strong>Domaine :</strong> {{ p.domain }} @if (p.confidence != null) { <span class="muted">(confiance : {{ p.confidence }})</span> }</p>
@@ -62,7 +62,7 @@ export class OverviewTab {
   readonly inv = signal<Inventory | null>(null);
   constructor() { effect((oc) => this.api.inventory(this.analysisId()).pipe(until(oc)).subscribe({ next: (i) => this.inv.set(i), error: () => undefined })); }
   icon(s: string) { return ({ DONE: '✅', FAILED: '❌', ERROR: '❌', SKIPPED: '⏭', RUNNING: '⏳', PENDING: '⏳' } as Record<string, string>)[s] ?? '•'; }
-  paragraphs(text: string): string[] { return text.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean); }
+  splitParagraphs(text: string): string[] { return text.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean); }
   evidence(e: unknown): string[] {
     if (e == null) return [];
     if (Array.isArray(e)) return e.map((x) => (typeof x === 'string' ? x : JSON.stringify(x)));

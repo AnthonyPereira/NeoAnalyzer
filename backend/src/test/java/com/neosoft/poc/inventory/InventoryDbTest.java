@@ -142,8 +142,34 @@ class InventoryDbTest {
     void detailedSummaryIsRequiredAndBounded() {
         jakarta.validation.Validator v = jakarta.validation.Validation.buildDefaultValidatorFactory().getValidator();
         assertFalse(v.validate(new RepoProfile("s", null, "d", List.of(), "LOW", List.of())).isEmpty());
-        assertFalse(v.validate(new RepoProfile("s", "x".repeat(2001), "d", List.of(), "LOW", List.of())).isEmpty());
+        assertFalse(v.validate(new RepoProfile("s", "x".repeat(3001), "d", List.of(), "LOW", List.of())).isEmpty());
         assertTrue(v.validate(new RepoProfile("s", "indéterminé", "d", List.of(), "LOW", List.of())).isEmpty());
+    }
+
+    @Test
+    void undeterminedIsNormalizedAndCatalogFallsBackToShortSummary() {
+        for (String s : List.of("indéterminé", "Indéterminé.", " « INDETERMINE » ")) {
+            assertTrue(RepoProfile.isUndetermined(s), s);
+        }
+        assertFalse(RepoProfile.isUndetermined("Application indéterminée dans son usage."));
+        assertEquals("court", InventoryQueries.buildCatalogPreview(new RepoProfile("court", "Indéterminé.", "d", List.of(), "LOW", List.of())));
+        assertEquals("long", InventoryQueries.buildCatalogPreview(new RepoProfile("court", "long", "d", List.of(), "LOW", List.of())));
+        String preview = InventoryQueries.buildCatalogPreview(new RepoProfile("court", "x".repeat(500), "d", List.of(), "LOW", List.of()));
+        assertEquals(200, preview.length());
+        assertTrue(preview.endsWith("…"));
+    }
+
+    @Test
+    void profileExposesUndeterminedShaAndArchitectureLink() {
+        jdbc.update("INSERT INTO ai_results(analysis_id, kind, item_key, json, created_at) VALUES (?, 'REPO_PROFILE', '', ?, 'now')", analysisId,
+                "{\"summary\":\"s\",\"detailedSummary\":\"Indéterminé\",\"domain\":\"d\",\"keyFeatures\":[],\"confidence\":\"LOW\",\"evidence\":[]}");
+        jdbc.update("INSERT INTO ai_results(analysis_id, kind, item_key, json, created_at) VALUES (?, 'ARCHITECTURE_SUMMARY', '', '{}', 'now')", analysisId);
+        jdbc.update("UPDATE analyses SET commit_sha = 'abc123' WHERE id = ?", analysisId);
+        Map<String, Object> p = queries.profile(analysisId);
+        assertEquals(true, p.get("undetermined"));
+        assertEquals(null, p.get("detailedSummary"));
+        assertEquals("abc123", p.get("commitSha"));
+        assertEquals(true, p.get("hasArchitectureSummary"));
     }
 
     @Test

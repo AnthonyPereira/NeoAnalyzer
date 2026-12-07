@@ -24,7 +24,7 @@ export interface StackItem { kind: string; name: string; version?: string | null
 export interface DependencyItem { ecosystem: string; name: string; version?: string | null; scope?: string | null; direct: boolean; sourceFile?: string | null; sourceLine?: number | null }
 export interface EolItem { product: string; version?: string | null; eolDate?: string | null; status?: string | null; sourceUrl?: string | null; checkedAt?: string | null }
 export interface Profile {
-  summary: string; detailedSummary?: string | null; domain: string; keyFeatures: string[]; confidence?: string | number | null;
+  summary: string; detailedSummary?: string | null; undetermined?: boolean; domain: string; keyFeatures: string[]; confidence?: string | number | null;
   evidence?: unknown; aiGenerated: boolean; note?: string; commitSha?: string | null; hasArchitectureSummary?: boolean;
 }
 export interface Inventory { stack: StackItem[]; dependencies: DependencyItem[]; cicd: StackItem[]; profile: Profile | null; eol: EolItem[] }

@@ -307,7 +307,7 @@ public class ChatIndexStep implements AnalysisStep {
                 sb.append("Domaine (déduit par l'IA) : ").append(n.path("domain").asString("")).append('\n');
                 sb.append("Résumé (déduit par l'IA) : ").append(n.path("summary").asString("")).append('\n');
                 String detailed = n.path("detailedSummary").asString("");
-                if (!detailed.isBlank() && !detailed.equals("indéterminé")) {
+                if (!detailed.isBlank() && !com.neosoft.poc.inventory.RepoProfile.isUndetermined(detailed)) {
                     sb.append("Résumé détaillé (déduit par l'IA) : ").append(detailed).append('\n');
                 }
                 List<String> kf = new ArrayList<>();
