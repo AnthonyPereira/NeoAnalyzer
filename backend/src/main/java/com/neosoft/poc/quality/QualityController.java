@@ -55,10 +55,14 @@ public class QualityController {
     public Map<String, Object> quality(@PathVariable long id) {
         q.requireAnalysis(id);
         List<Map<String, Object>> findings = jdbc.queryForList("""
-                SELECT * FROM findings WHERE analysis_id = ? AND category = 'QUALITY' ORDER BY CASE severity
+                SELECT id, category, rule, title, severity, file_path AS filePath, start_line AS startLine, end_line AS endLine,
+                evidence, principle, ai_verdict AS aiVerdict, ai_explanation AS aiExplanation, ai_exploit AS aiExploit,
+                ai_fix AS aiFix, ai_effort AS aiEffort, ai_refactoring AS aiRefactoring, ai_diff AS aiDiff, status,
+                status_comment AS statusComment, extra, created_at AS createdAt
+                FROM findings WHERE analysis_id = ? AND category = 'QUALITY' ORDER BY CASE severity
                 WHEN 'CRITICAL' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 ELSE 3 END, id""", id);
         for (Map<String, Object> f : findings) {
-            f.put("ai_refactoring", parse((String) f.get("ai_refactoring")));
+            f.put("aiRefactoring", parse((String) f.get("aiRefactoring")));
             f.put("extra", parse((String) f.get("extra")));
         }
         List<Map<String, Object>> top = jdbc.queryForList("""

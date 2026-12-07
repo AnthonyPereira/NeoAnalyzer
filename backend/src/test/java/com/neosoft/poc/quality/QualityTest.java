@@ -151,7 +151,7 @@ class QualityTest {
         mvc.perform(get("/api/analyses/" + id + "/quality")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.findings[0].rule").exists())
                 .andExpect(jsonPath("$.findings[0].severity").value("HIGH"))
-                .andExpect(jsonPath("$.findings[0].ai_refactoring[0].order").value(1))
+                .andExpect(jsonPath("$.findings[0].aiRefactoring[0].order").value(1))
                 .andExpect(jsonPath("$.topComplex[0].fqn").value("com.acme.a.God"))
                 .andExpect(jsonPath("$.topComplex[0].complexity").value(100));
     }
