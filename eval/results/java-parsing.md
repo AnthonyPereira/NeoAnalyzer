@@ -13,11 +13,11 @@ Généré par `JavaGroundTruthTest` (analyse déterministe, aucun appel au modè
 | Endpoints enregistrés au total | 2 | 34 |
 | Relations EXTENDS/IMPLEMENTS/FIELD retrouvées | 40 / 40 (100,0 %) | 107 / 107 (100,0 %) |
 | Erreurs de parsing | 0 | 0 |
-| Appels enregistrés | 135 | 925 |
-| dont résolus par le symbol solver | 54 | 150 |
+| Appels enregistrés | 113 | 776 |
+| dont résolus par le symbol solver | 54 | 138 |
 | Cycles (package + classe) | 1 | 2 |
 | Blocs dupliqués | 4 | 55 |
-| Durée du parsing (ms) | 942 | 2469 |
-| Durée métriques/cycles/duplication (ms) | 31 | 60 |
+| Durée du parsing (ms) | 814 | 3318 |
+| Durée métriques/cycles/duplication (ms) | 41 | 59 |
 
 Bankflow : vérité terrain établie sur `develop`, clone sur `poc-security-demo` (écarts attendus). Rapport seulement, sans assertion.
