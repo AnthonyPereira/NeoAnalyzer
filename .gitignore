@@ -1,0 +1,15 @@
+# Secrets et données locales
+.env
+workspace/
+data/
+# Build
+backend/target/
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+# Graphify (cache local)
+graphify-out/cache/
+# IDE
+.idea/
+.vscode/
+*.iml
