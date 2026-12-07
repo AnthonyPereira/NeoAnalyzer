@@ -1,0 +1,90 @@
+{
+ "repo": "bankflow",
+ "branch": "poc-security-demo",
+ "baseBranch": "develop",
+ "baseSha": "30ddd7fb316b6ea569f8ab7d11ca09d1a333ada1",
+ "headSha": "03b60bbb124bf74cc7ee42f7b831c2cb1b873ad7",
+ "clonePath": "C:/Users/antho/Desktop/projet/POC-neosoft/workspace/gt/bankflow",
+ "vulnerabilities": [
+  {
+   "id": "V1",
+   "type": "SQL_INJECTION",
+   "cwe": "CWE-89",
+   "severity": "CRITICAL",
+   "file": "services/customer-service/src/main/java/com/bankflow/customer/application/customer/CustomerAdminService.java",
+   "line": 60,
+   "description": "Requête native concaténant le paramètre HTTP lastName (GET /customers/search)",
+   "commit": "e58d2033e996e8ab252bb5b20d7fff60bc2731f2"
+  },
+  {
+   "id": "V2",
+   "type": "HARDCODED_SECRET",
+   "cwe": "CWE-798",
+   "severity": "HIGH",
+   "file": "services/banking-service/src/main/resources/application.yaml",
+   "line": 73,
+   "description": "Clé API partenaire factice (sk-demo-...) en dur dans la configuration",
+   "commit": "805e267f7758833b5c52a8f806c19f8ef2ff11d3"
+  },
+  {
+   "id": "V3",
+   "type": "UNPROTECTED_ENDPOINT",
+   "cwe": "CWE-306",
+   "severity": "HIGH",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/infrastructure/security/SecurityConfig.java",
+   "line": 69,
+   "description": "GET /accounts/summary passé en permitAll() au lieu de ROLE_ADMIN (la méthode de service garde un @PreAuthorize, AccountService.java:108 : défense en profondeur)",
+   "commit": "ff076eceba8f79a71340874d1de77c1dd33a1d01"
+  },
+  {
+   "id": "V4",
+   "type": "WEAK_PASSWORD_HASH",
+   "cwe": "CWE-328",
+   "severity": "HIGH",
+   "file": "services/auth-service/src/main/java/com/bankflow/auth/infrastructure/config/ApplicationConfig.java",
+   "line": 29,
+   "description": "PasswordEncoder remplacé par un hachage MD5 sans sel",
+   "commit": "520dd85ae418c443b14fe07e716b52d612250011"
+  },
+  {
+   "id": "V5",
+   "type": "INSECURE_RANDOM",
+   "cwe": "CWE-330",
+   "severity": "MEDIUM",
+   "file": "services/auth-service/src/main/java/com/bankflow/auth/application/token/RefreshTokenService.java",
+   "line": 40,
+   "description": "Refresh tokens générés avec java.util.Random au lieu de SecureRandom",
+   "commit": "1dd6254cca9764b8adf923afb7ac29c31d6cd57e"
+  },
+  {
+   "id": "V6",
+   "type": "CORS_PERMISSIVE",
+   "cwe": "CWE-942",
+   "severity": "HIGH",
+   "file": "services/api-gateway/src/main/java/com/bankflow/gateway/security/SecurityConfig.java",
+   "line": 107,
+   "description": "Origines CORS \"*\" (setAllowedOriginPatterns) avec setAllowCredentials(true) (ligne 117)",
+   "commit": "6fc58237f3cb520e20dacf571a86f74b5f15b6ab"
+  },
+  {
+   "id": "V7",
+   "type": "COMMAND_INJECTION",
+   "cwe": "CWE-78",
+   "severity": "CRITICAL",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/api/account/AccountController.java",
+   "line": 119,
+   "description": "Runtime.exec(\"sh -c ...\") concaténant le paramètre HTTP format (GET /accounts/{id}/statement)",
+   "commit": "4937d4ea3dd1f62e4c448994146e9fcab6b3aa4e"
+  },
+  {
+   "id": "V8",
+   "type": "SENSITIVE_LOGGING",
+   "cwe": "CWE-532",
+   "severity": "MEDIUM",
+   "file": "services/auth-service/src/main/java/com/bankflow/auth/application/login/LoginService.java",
+   "line": 55,
+   "description": "log.info qui journalise le mot de passe en clair à la connexion",
+   "commit": "03b60bbb124bf74cc7ee42f7b831c2cb1b873ad7"
+  }
+ ]
+}
