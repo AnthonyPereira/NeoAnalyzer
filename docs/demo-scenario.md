@@ -1,0 +1,61 @@
+# Scénario de démo (E10-01), 10 à 12 minutes
+
+URL : http://localhost:8080 (front compilé servi par Spring Boot, mode démo).
+Dépôts : `ecommerce` (architecture, qualité), `bankflow-security-demo` (branche locale `poc-security-demo` de `bankflow`, sécurité).
+
+## Prérequis la veille
+
+1. `cd frontend && npm install && npm run build`.
+2. Renseigner `.env` (Qwen si disponible) puis préparer les analyses :
+   `cd backend && ./mvnw spring-boot:run -Dspring-boot.run.arguments=--poc.task=prepare-demo`.
+3. Vérifier que `bankflow-security-demo` est enregistré (`POST /api/repos/local`, voir `eval/README.md`) et analysé.
+4. Si Qwen est disponible : lancer une fois le chat avec `POC_DEMO_RECORD=true` et poser les questions de l'étape 5 pour enregistrer `demo/chat-answers.json`.
+5. Lancer en mode démo : `cd backend && POC_DEMO_MODE=true ./mvnw spring-boot:run`.
+6. Dérouler `docs/checklist-demo-securite.md` (aucun secret réel à l'écran).
+7. Répétition chronométrée (critère S7 : 3 répétitions réussies, non faites à ce jour).
+
+## Déroulé
+
+### 1. Patrimoine (2 min)
+- Page « Tableau de bord » : dépôts, langages, frameworks, dépendances vulnérables, constats critiques, risques principaux.
+- Menu « Catalogue » : une ligne par dépôt (stack, domaine, risque).
+- Menu « Carte » : applications et technologies. Message : tout vient de l'analyse des dépôts, sans saisie manuelle.
+
+### 2. Fiche `ecommerce` (3 min)
+- Menu « Catalogue » → clic sur `ecommerce` → onglet « Vue d'ensemble » (étapes du pipeline), puis « Architecture & UML ».
+- Résumé d'architecture : style, modules, flux ; montrer les sources (fichier:ligne) et le badge « Généré par l'IA ».
+- Diagramme de classes (vue « Synthèse ») : clic sur une classe → ouverture du code à la ligne. Rappeler : généré par le parsing, 0 classe inventée.
+- Diagramme de packages : montrer le cycle `ecommerce.config` ↔ `ecommerce.domain.security`.
+- Diagramme de séquence : choisir l'endpoint `POST /auth/login` (ou `GET /products`) ; cocher « Mise en forme IA » pour comparer. (Le dépôt n'a pas d'endpoint de commande : question Q08 du jeu de référence.)
+
+### 3. Qualité (1 min 30)
+- Onglet « Qualité » : constat `CYCLE` sur `DomainConfig.java:19` ; lire le titre, la règle, le principe.
+- Si Qwen est branché : explication IA (badge « Généré par l'IA »), puis bouton « Proposer un diff » ; montrer le diff, préciser qu'il n'est jamais appliqué.
+- Pour un exemple plus riche : fiche `bankflow`, `LONG_METHOD` sur `TransferService.createTransfer` (64 lignes).
+
+### 4. Sécurité (2 min 30)
+- Menu « Dépôts » ou « Catalogue » → `bankflow-security-demo` → onglet « Sécurité ».
+- Montrer le bandeau « Pré-audit assisté par IA — ne remplace pas un audit de sécurité professionnel. », la synthèse et les compteurs.
+- Déplier la faille V1 : injection SQL (`CustomerAdminService.java:60`, CRITICAL) : preuve masquée, explication, correctif proposé si Qwen est branché. Cliquer sur le fichier pour voir le code.
+- Dire : 8 failles plantées sur 8 détectées (mesure `eval/results/security-scan.md`).
+- Montrer le changement de statut d'un constat (À faire / Confirmé / Faux positif).
+
+### 5. Chat (2 min)
+Questions préparées (réponses récupérées correctement sans modèle d'après `eval/results/chat-retrieval.md`) :
+1. `ecommerce` : « Où est calculé le prix TTC d'un produit ? » (Q01, source `CalculateProductPriceUseCase.java`).
+2. `bankflow` : « Où est vérifié qu'un compte a un solde suffisant ? » (Q09, source `Account.java`).
+3. Patrimoine, factuelle : « Quels projets ont un front Angular ? » (Q19, répondue depuis la base : `ecommerce` et `bankflow`).
+Réserve : « Quelle entité représente une écriture du grand livre ? » (Q11). Pour chaque réponse, montrer les sources et la distinction fait / déduction.
+Optionnel : une question dont la réponse est « non trouvé » (Q08) pour montrer qu'on n'invente pas (exige le modèle ; sans modèle le POC ne sait pas la trancher).
+
+### 6. Chiffres (1 min)
+- Parsing : `ecommerce` 58/58 classes, `bankflow` 173/173, 0 classe inventée, 0 erreur de parsing ; parsing de `bankflow` ≈ 3,3 s.
+- Sécurité : 8/8 failles plantées détectées.
+- Onglet « Appels IA » : tokens et durées par appel (à citer seulement si Qwen est branché).
+- Ce qui reste à mesurer : voir `docs/rapport-resultats.md`.
+
+## Plan B si Qwen est indisponible
+- Mode démo : les analyses sont pré-calculées ; le chat bascule seul sur `demo/chat-answers.json` après 20 s. Annoncer que la réponse est enregistrée.
+- Résumé d'architecture, explication IA, diff : montrer les résultats déjà en cache (s'ils ont été produits la veille). Sinon, présenter le contenu déterministe (diagrammes, métriques, constats) et dire explicitement que la couche IA n'est pas branchée.
+- Ne pas improviser de questions en direct : s'en tenir aux trois questions préparées.
+- En dernier recours : captures d'écran de la répétition et `docs/presentation.md`.

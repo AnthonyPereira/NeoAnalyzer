@@ -1,4 +1,53 @@
-# Contrats techniques du POC (source de vérité pour tous les modules)
+# Architecture du POC
+
+## État réel (code au moment de la rédaction)
+
+Les contrats initiaux restent plus bas, tels que donnés aux modules. Cette section décrit ce qui est implémenté.
+
+### Modules (`backend/src/main/java/com/neosoft/poc`)
+
+```
+common, llm        socle : client LLM unique, budget de tokens, masquage des secrets, journal llm_calls
+pipeline           exécution des étapes par ordre croissant, une analyse à la fois
+github, ingest     dépôts, clonage (JGit), filtrage des fichiers, analyses, dépôts LOCAL
+inventory          stack, dépendances, CI/CD, domaine métier, catalogue, carte, tableau de bord
+javaanalysis       parsing JavaParser, graphe, métriques, cycles, duplication, endpoints, chaînes d'appels
+uml                diagrammes de classes, de packages, de séquence (Mermaid, déterministes)
+javaai             résumé d'architecture, classes importantes, séquence mise en forme par l'IA
+quality            problèmes de conception (déterministes), explication et refactorisation (IA)
+security           scan, dépendances vulnérables (OSV.dev), qualification IA, synthèse, rapports JSON/Markdown
+chat               indexation (FTS), questions factuelles depuis la base, réponses sourcées
+```
+
+### Étapes du pipeline implémentées
+
+Le clonage (ordre 10, module `ingest`) précède toutes les étapes.
+
+| Ordre | Étape (nom affiché) | Module | IA |
+|---|---|---|---|
+| 100 | Inventaire | inventory | non |
+| 200 | Parsing Java | javaanalysis | non |
+| 220 | Graphe, métriques, cycles, duplication | javaanalysis | non |
+| 250 | Domaine métier (IA) | inventory | oui |
+| 300 | Scan sécurité | security | non |
+| 320 | Dépendances vulnérables (OSV.dev) | security | non (appel OSV.dev) |
+| 400 | Résumé d'architecture (IA) | javaai | oui |
+| 420 | Classes importantes (IA) | javaai | oui |
+| 450 | Problèmes de conception | quality | détection non ; explication IA si configurée |
+| 500 | Qualification des alertes (IA) | security | oui |
+| 520 | Synthèse sécurité | security | compteurs non ; résumé IA si configurée |
+| 900 | Indexation pour le chat | chat | non |
+
+### Écarts au contrat initial
+
+- Le domaine métier est à l'ordre 250 (contrat : 150), donc après le parsing Java.
+- Le rapport de sécurité ajoute `vulnerabilityCheck` (état de la vérification OSV.dev) ; chaque constat porte `aiQualified`, `source` (valeur `DETERMINISTIC`) et `extra`.
+- `GET /api/analyses/{id}/quality` renvoie des champs en camelCase (`filePath`, `startLine`, `aiVerdict`, `methodCount`...).
+- `POST /api/findings/{id}/refactoring` renvoie 422 `{error}` si le code source du constat est indisponible, et une erreur propre si l'IA n'est pas configurée ; la réponse contient aussi `notes` et `applied:false`.
+- Le diagramme de séquence IA (`?ai=true`) est validé par paires d'appels : toute paire absente de la chaîne d'appels, ou tout participant inventé, est retiré.
+- Ajouts hors contrat : `GET /api/analyses/{id}/report.md` (rapport complet), mode démo (`POC_DEMO_MODE`), tâches `--poc.task=prepare-demo` et `--poc.task=bench`, service du front compilé sur le port 8080. À vérifier une fois ces ajouts fusionnés.
+
+# Contrats techniques initiaux (source de vérité donnée aux modules)
 
 Projet : `backend/` Spring Boot 4.2 (Java 21, Maven Wrapper `./mvnw`), `frontend/` Angular 22.
 Package racine : `com.neosoft.poc`. Langue : code en anglais, commentaires / messages / UI en français.
