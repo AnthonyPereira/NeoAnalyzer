@@ -206,4 +206,58 @@ class JavaAiTest {
         mvc.perform(get("/api/analyses/" + id + "/uml/sequence/" + ep + "?ai=true")).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.error").exists());
     }
+
+    @Test
+    void aiSequenceRejectsPairsOutsideTheChainAndFallsBackWithoutCaching() throws Exception {
+        long ep = endpoint();
+        when(llm.chatJson(any(), eq(SequenceSteps.class), any())).thenReturn(new SequenceSteps("Titre",
+                List.of(new SequenceSteps.SeqStep("OrderCtl", "OrderRepo", "saute une couche", false),
+                        new SequenceSteps.SeqStep("OrderRepo", "OrderCtl", "inverse non appelé", false))));
+        String url = "/api/analyses/" + id + "/uml/sequence/" + ep + "?ai=true";
+        mvc.perform(get(url)).andExpect(status().isOk()).andExpect(jsonPath("$.aiFormatted").value(false));
+        mvc.perform(get(url)).andExpect(status().isOk()).andExpect(jsonPath("$.aiFormatted").value(false));
+        verify(llm, times(2)).chatJson(any(), eq(SequenceSteps.class), any()); // rien en cache
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM ai_results WHERE analysis_id = ? AND kind = 'SEQUENCE'",
+                Integer.class, id));
+        // le retour inverse d'un appel existant est accepté
+        when(llm.chatJson(any(), eq(SequenceSteps.class), any())).thenReturn(new SequenceSteps("Titre",
+                List.of(new SequenceSteps.SeqStep("OrderSvc", "OrderCtl", "retourne la liste", false))));
+        mvc.perform(get(url)).andExpect(status().isOk()).andExpect(jsonPath("$.aiFormatted").value(true));
+    }
+
+    @Test
+    void aiSequenceNeverAttachesAmbiguousSimpleNames() throws Exception {
+        jdbc.update("INSERT INTO endpoints(analysis_id, http_method, path, controller_fqn, method_name, file_path, line) "
+                + "VALUES (?, 'GET', '/dup', 'com.acme.web.DupCtl', 'go', 'DupCtl.java', 5)", id);
+        for (String pkg : List.of("com.a", "com.b")) {
+            jdbc.update("INSERT INTO java_calls(analysis_id, caller_fqn, caller_method, callee_fqn, callee_method, file_path, line, resolved) "
+                    + "VALUES (?, 'com.acme.web.DupCtl', 'go', ?, 'run', 'DupCtl.java', 6, 1)", id, pkg + ".Util");
+        }
+        long ep = jdbc.queryForObject("SELECT max(id) FROM endpoints WHERE analysis_id = ?", Long.class, id);
+        when(llm.chatJson(any(), eq(SequenceSteps.class), any())).thenReturn(new SequenceSteps("Dup",
+                List.of(new SequenceSteps.SeqStep("DupCtl", "Util", "ambigu", false),
+                        new SequenceSteps.SeqStep("DupCtl", "com.b.Util", "précis", false))));
+        String body = mvc.perform(get("/api/analyses/" + id + "/uml/sequence/" + ep + "?ai=true")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        String mermaid = json.readTree(body).get("mermaid").asString();
+        assertFalse(mermaid.contains("ambigu"));
+        assertTrue(mermaid.contains("précis"));
+    }
+
+    @Test
+    void mermaidMessagesAreSanitized() {
+        assertEquals("appel", ArchitectureController.clean(" ;#<> "));
+        assertEquals("ab", ArchitectureController.clean("a;b#\n<>"));
+        assertEquals(120, ArchitectureController.clean("x".repeat(500)).length());
+    }
+
+    @Test
+    void partialSynthesisIsFlaggedWhenReduceStillDoesNotFit() throws Exception {
+        mockMap(new AtomicInteger(), 1000);
+        mockReduce();
+        archStep.run(ctx);
+        mvc.perform(get("/api/analyses/" + id + "/architecture")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.attentionPoints[1].text").value(org.hamcrest.Matchers.startsWith("Synthèse partielle : ")))
+                .andExpect(jsonPath("$.attentionPoints[1].text").value(org.hamcrest.Matchers.endsWith("packages non pris en compte (budget)")));
+    }
 }

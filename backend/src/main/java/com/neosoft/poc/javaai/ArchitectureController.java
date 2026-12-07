@@ -77,7 +77,7 @@ public class ArchitectureController {
         MermaidRenderer.Sequence det = MermaidRenderer.sequence((String) ep.get("method"), (String) ep.get("path"),
                 controller, (String) ep.get("handler"), calls);
 
-        // participants de la chaîne : nom simple -> fqn
+        // participants de la chaîne, identifiés par fqn
         Set<String> fqns = new LinkedHashSet<>();
         fqns.add(controller);
         for (CallRow c : calls) {
@@ -86,84 +86,125 @@ public class ArchitectureController {
                 fqns.add(c.toFqn());
             }
         }
-        Map<String, String> byName = new LinkedHashMap<>();
-        fqns.forEach(f -> byName.putIfAbsent(simple(f), f));
-        fqns.forEach(f -> byName.putIfAbsent(f, f));
-
         Map<String, Object> res = new LinkedHashMap<>();
         if (calls.isEmpty()) {
-            res.put("mermaid", det.mermaid());
-            res.put("uncertain", det.uncertain());
-            res.put("aiFormatted", false);
-            res.put("title", ep.get("method") + " " + ep.get("path"));
-            return json.valueToTree(res);
+            return deterministic(det, ep);
         }
         StringBuilder in = new StringBuilder("Endpoint : " + ep.get("method") + " " + ep.get("path") + " -> "
-                + simple(controller) + "." + ep.get("handler") + "\nParticipants : "
-                + fqns.stream().map(ArchitectureController::simple).collect(Collectors.joining(", ")) + "\nAppels :\n");
+                + controller + "." + ep.get("handler") + "\nParticipants (utilise exactement ces identifiants "
+                + "qualifiés, ou \"Client\") : " + String.join(", ", fqns) + "\nAppels :\n");
         for (CallRow c : calls) {
-            in.append("- ").append(simple(c.fromFqn())).append('.').append(c.fromMethod()).append(" -> ")
-                    .append(c.toFqn() == null ? "?" : simple(c.toFqn())).append('.').append(c.toMethod())
+            in.append("- ").append(c.fromFqn()).append('.').append(c.fromMethod()).append(" -> ")
+                    .append(c.toFqn() == null ? "?" : c.toFqn()).append('.').append(c.toMethod())
                     .append(c.resolved() ? "" : " (incertain)").append('\n');
         }
         String input = TokenBudget.pack(List.of(in.toString()), Math.max(500, budget.inputBudget() - 600)).get(0);
         SequenceSteps seq = llm.chatJson(List.of(ChatMessage.system(SYSTEM), ChatMessage.user(input)),
                 SequenceSteps.class, new LlmCallContext(id, "sequence-" + endpointId));
 
-        // paires dont tous les appels sont non résolus
+        // paires autorisées : appels de la chaîne, Client -> contrôleur, et retours inverses
+        Set<String> allowed = new java.util.HashSet<>();
         Map<String, Boolean> pairResolved = new LinkedHashMap<>();
         for (CallRow c : calls) {
             if (c.toFqn() != null) {
-                pairResolved.merge(c.fromFqn() + ">" + c.toFqn(), c.resolved(), Boolean::logicalOr);
+                String k = c.fromFqn() + ">" + c.toFqn();
+                allowed.add(k);
+                allowed.add(c.toFqn() + ">" + c.fromFqn());
+                pairResolved.merge(k, c.resolved(), Boolean::logicalOr);
             }
         }
-        Map<String, String> ids = new LinkedHashMap<>();
-        StringBuilder sb = new StringBuilder("sequenceDiagram\n    actor Client\n");
-        List<String> body = new ArrayList<>();
-        List<String> uncertain = new ArrayList<>(det.uncertain());
-        String ctrlId = MermaidRenderer.id(controller);
+        allowed.add("Client>" + controller);
+        allowed.add(controller + ">Client");
+
+        record Kept(String from, String to, String message, boolean uncertain) {
+        }
+        List<Kept> kept = new ArrayList<>();
+        for (SeqStep s : seq.steps()) {
+            String from = resolve(s.from(), fqns);
+            String to = resolve(s.to(), fqns);
+            if (from == null || to == null || !allowed.contains(from + ">" + to)) {
+                continue; // participant inventé, ambigu ou paire absente de la chaîne : étape retirée
+            }
+            Boolean fwd = pairResolved.get(from + ">" + to);
+            Boolean back = pairResolved.get(to + ">" + from);
+            boolean unresolvedOnly = fwd != null ? !fwd : (back != null && !back);
+            kept.add(new Kept(from, to, clean(s.message()), s.uncertain() || unresolvedOnly));
+        }
+        if (kept.isEmpty()) {
+            return deterministic(det, ep); // rien de fiable : diagramme déterministe, non mis en cache
+        }
+
         Set<String> used = new LinkedHashSet<>();
         used.add(controller);
-        body.add("    Client->>" + ctrlId + ": " + clean(ep.get("method") + " " + ep.get("path")));
-        for (SeqStep s : seq.steps()) {
-            String from = "Client".equalsIgnoreCase(s.from().trim()) ? "Client" : byName.get(s.from().trim());
-            String to = "Client".equalsIgnoreCase(s.to().trim()) ? "Client" : byName.get(s.to().trim());
-            if (from == null || to == null) {
-                continue; // participant inventé : étape retirée
+        kept.forEach(k -> {
+            if (!"Client".equals(k.from())) {
+                used.add(k.from());
             }
-            boolean unc = s.uncertain() || Boolean.FALSE.equals(pairResolved.get(from + ">" + to));
-            if (!"Client".equals(from)) {
-                used.add(from);
+            if (!"Client".equals(k.to())) {
+                used.add(k.to());
             }
-            if (!"Client".equals(to)) {
-                used.add(to);
-            }
-            String f = "Client".equals(from) ? "Client" : MermaidRenderer.id(from);
-            String t = "Client".equals(to) ? "Client" : MermaidRenderer.id(to);
-            body.add("    " + f + "->>" + t + ": " + clean(s.message()));
-            if (unc) {
-                body.add("    Note over " + t + ": incertain");
-                String u = simple(from) + " -> " + simple(to) + " : " + clean(s.message());
+        });
+        Map<String, Integer> simpleCount = new LinkedHashMap<>();
+        used.forEach(u -> simpleCount.merge(simple(u), 1, Integer::sum));
+        StringBuilder sb = new StringBuilder("sequenceDiagram\n    actor Client\n");
+        int n = 0;
+        for (String p : used) {
+            n++;
+            String alias = (simpleCount.get(simple(p)) > 1 ? p : simple(p)).replaceAll("[^A-Za-z0-9_ ]", "_").trim();
+            sb.append("    participant ").append(MermaidRenderer.id(p)).append(" as ")
+                    .append(alias.isEmpty() ? "P" + n : alias).append('\n');
+        }
+        List<String> uncertain = new ArrayList<>(det.uncertain());
+        sb.append("    Client->>").append(MermaidRenderer.id(controller)).append(": ")
+                .append(clean(ep.get("method") + " " + ep.get("path"))).append('\n');
+        for (Kept k : kept) {
+            String f = "Client".equals(k.from()) ? "Client" : MermaidRenderer.id(k.from());
+            String t = "Client".equals(k.to()) ? "Client" : MermaidRenderer.id(k.to());
+            sb.append("    ").append(f).append("->>").append(t).append(": ").append(k.message()).append('\n');
+            if (k.uncertain()) {
+                sb.append("    Note over ").append(t).append(": incertain\n");
+                String u = simple(k.from()) + " -> " + simple(k.to()) + " : " + k.message();
                 if (!uncertain.contains(u)) {
                     uncertain.add(u);
                 }
             }
         }
-        for (String p : used) {
-            sb.append("    participant ").append(MermaidRenderer.id(p)).append(" as ")
-                    .append(simple(p).replaceAll("[^A-Za-z0-9_ ]", "")).append('\n');
-        }
-        body.forEach(l -> sb.append(l).append('\n'));
         res.put("mermaid", sb.toString());
         res.put("uncertain", uncertain);
         res.put("aiFormatted", true);
-        res.put("title", seq.title());
+        res.put("title", clean(seq.title()));
         store.put(id, "SEQUENCE", Long.toString(endpointId), json.writeValueAsString(res));
         return json.valueToTree(res);
     }
 
-    private static String clean(String s) {
-        return s.replaceAll("[;#\\r\\n]+", " ").trim();
+    private JsonNode deterministic(MermaidRenderer.Sequence det, Map<String, Object> ep) {
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("mermaid", det.mermaid());
+        res.put("uncertain", det.uncertain());
+        res.put("aiFormatted", false);
+        res.put("title", ep.get("method") + " " + ep.get("path"));
+        return json.valueToTree(res);
+    }
+
+    /** Participant par fqn exact, ou par nom simple s'il est unique dans la chaîne ; jamais de rattachement ambigu. */
+    private static String resolve(String name, Set<String> fqns) {
+        String n = name == null ? "" : name.trim();
+        if ("Client".equalsIgnoreCase(n)) {
+            return "Client";
+        }
+        if (fqns.contains(n)) {
+            return n;
+        }
+        List<String> m = fqns.stream().filter(f -> simple(f).equals(n)).toList();
+        return m.size() == 1 ? m.get(0) : null;
+    }
+
+    static String clean(String s) {
+        String t = s == null ? "" : s.replaceAll("[\\p{Cntrl}\\u2028\\u2029;#<>]", "").trim();
+        if (t.length() > 120) {
+            t = t.substring(0, 120).trim();
+        }
+        return t.isEmpty() ? "appel" : t;
     }
 
     private static String simple(String fqn) {

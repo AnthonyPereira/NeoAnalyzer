@@ -132,7 +132,8 @@ class QualityTest {
                     List.of(new RefactoringStep(1, "Extraire", "Extraire un service")));
         });
         step.run(ctx);
-        assertTrue(n.get() >= 5);
+        assertTrue(n.get() >= 3, "appels : " + n.get()); // seuls les constats dont le fichier existe
+        assertNull(findings("HIGH_COUPLING").get(0).get("ai_explanation"), "constat sans code : ignoré");
         long withAi = jdbc.queryForObject("SELECT count(*) FROM findings WHERE analysis_id = ? AND ai_explanation IS NOT NULL", Long.class, id);
         assertEquals(n.get() - 1, withAi);
         Map<String, Object> any = jdbc.queryForList("SELECT * FROM findings WHERE analysis_id = ? AND ai_explanation IS NOT NULL", id).get(0);
@@ -151,7 +152,7 @@ class QualityTest {
         mvc.perform(get("/api/analyses/" + id + "/quality")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.findings[0].rule").exists())
                 .andExpect(jsonPath("$.findings[0].severity").value("HIGH"))
-                .andExpect(jsonPath("$.findings[0].aiRefactoring[0].order").value(1))
+                .andExpect(jsonPath("$.findings[?(@.rule=='GOD_CLASS')].aiRefactoring[0].order", org.hamcrest.Matchers.hasItem(1)))
                 .andExpect(jsonPath("$.topComplex[0].fqn").value("com.acme.a.God"))
                 .andExpect(jsonPath("$.topComplex[0].complexity").value(100));
     }
@@ -170,7 +171,7 @@ class QualityTest {
                 .andExpect(jsonPath("$.applied").value(false))
                 .andExpect(jsonPath("$.effort").value("L"))
                 .andExpect(jsonPath("$.steps[0].action").value("Extraire"))
-                .andExpect(jsonPath("$.notes").value("à relire"));
+                .andExpect(jsonPath("$.notes").value("à relire\nDiff généré sur un extrait : numéros de ligne à vérifier."));
         assertNotNull(jdbc.queryForObject("SELECT ai_diff FROM findings WHERE id = ?", String.class, fid));
         assertEquals(before, Files.readString(dir.resolve("src/God.java")));
 
@@ -178,6 +179,9 @@ class QualityTest {
         mvc.perform(post("/api/findings/" + fid + "/refactoring")).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.error").exists());
         mvc.perform(post("/api/findings/987654321/refactoring")).andExpect(status().isNotFound());
+        long noCode = ((Number) findings("HIGH_COUPLING").get(0).get("id")).longValue(); // fichier absent du clone
+        mvc.perform(post("/api/findings/" + noCode + "/refactoring")).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error").value("Code source indisponible pour ce constat"));
         when(llm.isConfigured()).thenReturn(false);
         mvc.perform(post("/api/findings/" + fid + "/refactoring")).andExpect(status().isServiceUnavailable());
         assertFalse(QualityController.looksLikeDiff("+++ seulement"));

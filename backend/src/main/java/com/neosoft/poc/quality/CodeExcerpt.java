@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 
 import com.neosoft.poc.common.SecretMasker;
 
@@ -20,17 +19,23 @@ final class CodeExcerpt {
             return "";
         }
         try {
-            Path root = Path.of(repoDir).toAbsolutePath().normalize();
-            Path file = root.resolve(filePath).normalize();
-            if (!file.startsWith(root) || !Files.isRegularFile(file)) {
+            Path root = Path.of(repoDir).toRealPath();
+            Path candidate = root.resolve(filePath).normalize();
+            if (!candidate.startsWith(root) || !Files.isRegularFile(candidate)) {
                 return "";
             }
-            List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+            Path file = candidate.toRealPath();
+            if (!file.startsWith(root)) {
+                return ""; // lien symbolique sortant du dépôt
+            }
+            // masquage du texte complet avant découpage en lignes
+            String text = SecretMasker.maskInText(Files.readString(file, StandardCharsets.UTF_8));
+            String[] lines = text.split("\r?\n", -1);
             int s = Math.max(1, (start == null ? 1 : start) - margin);
-            int e = Math.min(lines.size(), (end == null ? s : end) + margin);
+            int e = Math.min(lines.length, (end == null ? s : end) + margin);
             StringBuilder sb = new StringBuilder();
             for (int i = s; i <= e; i++) {
-                String l = SecretMasker.maskInText(lines.get(i - 1));
+                String l = lines[i - 1];
                 if (sb.length() + l.length() + 1 > maxChars) {
                     sb.append("[tronqué]\n");
                     break;

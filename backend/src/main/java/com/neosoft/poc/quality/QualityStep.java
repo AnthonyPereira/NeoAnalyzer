@@ -288,10 +288,27 @@ public class QualityStep implements AnalysisStep {
 
     // ------------------------------------------------------------------ explication IA (E5-02 / E5-03)
 
+    private static String cap(String s, int max) {
+        return s == null || s.length() <= max ? s : s.substring(0, max) + "…";
+    }
+
+    private static String capLines(List<String> lines, int maxEach, int maxTotal) {
+        StringBuilder sb = new StringBuilder();
+        for (String l : lines) {
+            String x = "- " + cap(l, maxEach) + "\n";
+            if (sb.length() + x.length() > maxTotal) {
+                sb.append("- …\n");
+                break;
+            }
+            sb.append(x);
+        }
+        return sb.toString();
+    }
+
     private void explain(AnalysisContext ctx, Cand c) {
         StringBuilder head = new StringBuilder();
-        head.append("Constat : ").append(c.rule()).append(" — ").append(c.title()).append("\nFichier : ").append(c.file())
-                .append(':').append(c.start()).append('-').append(c.end()).append('\n');
+        head.append("Constat : ").append(c.rule()).append(" — ").append(cap(c.title(), 400)).append("\nFichier : ")
+                .append(c.file()).append(':').append(c.start()).append('-').append(c.end()).append('\n');
         TypeInfo t = c.type();
         if (t != null) {
             head.append("Classe : ").append(t.fqn()).append(" (couche ").append(t.layer()).append(", ").append(t.loc())
@@ -301,23 +318,34 @@ public class QualityStep implements AnalysisStep {
                     SELECT kind || ' ' || coalesce(signature, name) FROM java_members WHERE analysis_id = ? AND type_id = ?
                     ORDER BY start_line LIMIT 40""", String.class, ctx.analysisId(), t.id());
             if (!sigs.isEmpty()) {
-                head.append("Membres :\n").append(sigs.stream().map(s -> "- " + s).collect(Collectors.joining("\n")))
-                        .append('\n');
+                head.append("Membres :\n").append(capLines(sigs, 150, 3000));
             }
             List<String> deps = jdbc.queryForList("SELECT kind || ' ' || to_fqn FROM java_deps WHERE analysis_id = ? "
                     + "AND from_fqn = ? ORDER BY to_fqn LIMIT 20", String.class, ctx.analysisId(), t.fqn());
             if (!deps.isEmpty()) {
-                head.append("Dépendances :\n").append(deps.stream().map(s -> "- " + s).collect(Collectors.joining("\n")))
-                        .append('\n');
+                head.append("Dépendances :\n").append(capLines(deps, 150, 1500));
             }
         }
-        int free = budget.inputBudget() - 900 - TokenBudget.estimate(head.toString());
-        String code = CodeExcerpt.read(ctx.repoDir() == null ? null : ctx.repoDir().toString(), c.file(), c.start(),
-                c.end(), Math.min(12000, free * 3), 2);
-        String prompt = head + "Extrait de code :\n" + code;
-        QualityExplanation r = llm.chatJson(List.of(ChatMessage.system(SYSTEM), ChatMessage.user(prompt)),
-                QualityExplanation.class, new LlmCallContext(ctx.analysisId(), "qualite-" + c.rule()));
-        jdbc.update("UPDATE findings SET ai_explanation = ?, ai_refactoring = ? WHERE id = ?",
-                r.explanation() + "\nConséquence : " + r.consequence(), json.writeValueAsString(r.steps()), c.id());
+        int inputBudget = budget.inputBudget();
+        int free = inputBudget - 900 - TokenBudget.estimate(head.toString());
+        int maxChars = Math.min(12000, free * 3);
+        String repo = ctx.repoDir() == null ? null : ctx.repoDir().toString();
+        for (int attempt = 0; attempt < 4 && maxChars >= 200; attempt++, maxChars /= 2) {
+            String code = CodeExcerpt.read(repo, c.file(), c.start(), c.end(), maxChars, 2);
+            if (code.isBlank()) {
+                break;
+            }
+            List<ChatMessage> msgs = List.of(ChatMessage.system(SYSTEM),
+                    ChatMessage.user(head + "Extrait de code :\n" + code));
+            if (TokenBudget.estimate(msgs) > inputBudget) {
+                continue;
+            }
+            QualityExplanation r = llm.chatJson(msgs, QualityExplanation.class,
+                    new LlmCallContext(ctx.analysisId(), "qualite-" + c.rule()));
+            jdbc.update("UPDATE findings SET ai_explanation = ?, ai_refactoring = ? WHERE id = ?",
+                    r.explanation() + "\nConséquence : " + r.consequence(), json.writeValueAsString(r.steps()), c.id());
+            return;
+        }
+        throw new IllegalStateException("Code source indisponible ou trop volumineux pour le constat " + c.id());
     }
 }

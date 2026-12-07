@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -87,7 +88,7 @@ public class QualityController {
     }
 
     @PostMapping("/api/findings/{id}/refactoring")
-    public Map<String, Object> refactoring(@PathVariable long id) {
+    public ResponseEntity<Map<String, Object>> refactoring(@PathVariable long id) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT f.*, a.local_path AS repo_dir FROM findings f LEFT JOIN analyses a ON a.id = f.analysis_id
                 WHERE f.id = ?""", id);
@@ -102,20 +103,40 @@ public class QualityController {
         Integer start = f.get("start_line") == null ? null : ((Number) f.get("start_line")).intValue();
         Integer end = f.get("end_line") == null ? null : ((Number) f.get("end_line")).intValue();
         Object steps = parse((String) f.get("ai_refactoring"));
-        StringBuilder head = new StringBuilder("Constat : ").append(f.get("rule")).append(" — ").append(f.get("title"))
-                .append("\nFichier : ").append(file).append(':').append(start).append('-').append(end).append('\n');
+        StringBuilder head = new StringBuilder("Constat : ").append(f.get("rule")).append(" — ")
+                .append(cap(String.valueOf(f.get("title")), 400)).append("\nFichier : ").append(file).append(':')
+                .append(start).append('-').append(end).append('\n');
         if (f.get("ai_explanation") != null) {
-            head.append("Explication : ").append(f.get("ai_explanation")).append('\n');
+            head.append("Explication : ").append(cap(String.valueOf(f.get("ai_explanation")), 1500)).append('\n');
         }
         if (steps != null) {
-            head.append("Étapes de refactorisation prévues : ").append(json.writeValueAsString(steps)).append('\n');
+            head.append("Étapes de refactorisation prévues : ").append(cap(json.writeValueAsString(steps), 3000))
+                    .append('\n');
         }
-        int free = budget.inputBudget() - 1200 - TokenBudget.estimate(head.toString());
-        String code = CodeExcerpt.read((String) f.get("repo_dir"), file, start, end, Math.min(20000, free * 3), 10);
         long analysisId = ((Number) f.get("analysis_id")).longValue();
-        RefactoringDiff r = llm.chatJson(List.of(ChatMessage.system(SYSTEM),
-                ChatMessage.user(head + "Contenu du fichier (extrait autour des lignes) :\n" + code)),
-                RefactoringDiff.class, new LlmCallContext(analysisId, "refactoring-" + id));
+        int inputBudget = budget.inputBudget();
+        int maxChars = Math.min(20000, (inputBudget - 1200 - TokenBudget.estimate(head.toString())) * 3);
+        RefactoringDiff r = null;
+        boolean hasCode = false;
+        for (int attempt = 0; attempt < 4 && maxChars >= 200; attempt++, maxChars /= 2) {
+            String code = CodeExcerpt.read((String) f.get("repo_dir"), file, start, end, maxChars, 10);
+            if (code.isBlank()) {
+                break;
+            }
+            hasCode = true;
+            List<ChatMessage> msgs = List.of(ChatMessage.system(SYSTEM),
+                    ChatMessage.user(head + "Contenu du fichier (extrait autour des lignes) :\n" + code));
+            if (TokenBudget.estimate(msgs) > inputBudget) {
+                hasCode = false;
+                continue;
+            }
+            r = llm.chatJson(msgs, RefactoringDiff.class, new LlmCallContext(analysisId, "refactoring-" + id));
+            break;
+        }
+        if (r == null) {
+            return ResponseEntity.unprocessableEntity()
+                    .body(new LinkedHashMap<>(Map.of("error", "Code source indisponible pour ce constat")));
+        }
         String diff = stripFence(r.diff());
         if (!looksLikeDiff(diff)) {
             throw new LlmException("Le modèle n'a pas produit de diff unifié valide");
@@ -125,9 +146,13 @@ public class QualityController {
         res.put("steps", steps == null ? List.of() : steps);
         res.put("effort", f.get("ai_effort"));
         res.put("diff", diff);
-        res.put("notes", r.notes());
+        res.put("notes", r.notes() + "\nDiff généré sur un extrait : numéros de ligne à vérifier.");
         res.put("applied", false);
-        return res;
+        return ResponseEntity.ok(res);
+    }
+
+    private static String cap(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max) + "…";
     }
 
     static boolean looksLikeDiff(String d) {

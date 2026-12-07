@@ -112,11 +112,16 @@ public class ArchitectureSummaryStep implements AnalysisStep {
             summaries = mapReduce.run(chunks, c -> consolidate(SYSTEM_MAP, c, mid),
                     lists -> lists.stream().flatMap(List::stream).toList());
         }
+        int dropped = 0;
+        while (summaries.size() > 1 && TokenBudget.estimate(reduceInput(summaries, extra)) > chunkBudget) {
+            summaries = summaries.subList(0, summaries.size() - 1);
+            dropped++;
+        }
         String input = TokenBudget.pack(List.of(reduceInput(summaries, extra)), chunkBudget).get(0);
         ArchitectureSummary result = llm.chatJson(
                 List.of(ChatMessage.system(SYSTEM_REDUCE), ChatMessage.user(input)), ArchitectureSummary.class,
                 new LlmCallContext(id, "architecture-reduce"));
-        store.put(id, KIND, "", json.writeValueAsString(verified(id, result, technologies(id))));
+        store.put(id, KIND, "", json.writeValueAsString(verified(id, result, technologies(id), dropped)));
         log.info("Analyse {} : résumé d'architecture produit ({} lots)", id, batches.size());
     }
 
@@ -230,7 +235,7 @@ public class ArchitectureSummaryStep implements AnalysisStep {
     // ------------------------------------------------------------------ vérification des sources
 
     /** Retire les sources inexistantes ; un élément sans aucune source valide reste, marqué unsourced. */
-    Map<String, Object> verified(long id, ArchitectureSummary s, List<String> deterministicTech) {
+    Map<String, Object> verified(long id, ArchitectureSummary s, List<String> deterministicTech, int dropped) {
         SourceVerifier v = new SourceVerifier(jdbc, id);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("style", s.style());
@@ -240,8 +245,16 @@ public class ArchitectureSummaryStep implements AnalysisStep {
         out.put("flows", s.flows().stream().map(f -> item(v, "name", f.name(), "description", f.description(),
                 f.sources())).toList());
         out.put("technologies", deterministicTech.isEmpty() ? s.technologies() : deterministicTech);
-        out.put("attentionPoints", s.attentionPoints().stream().map(a -> item(v, "text", a.text(), null, null,
-                a.sources())).toList());
+        List<Map<String, Object>> points = new java.util.ArrayList<>(s.attentionPoints().stream()
+                .map(a -> item(v, "text", a.text(), null, null, a.sources())).toList());
+        if (dropped > 0) {
+            Map<String, Object> partial = new LinkedHashMap<>();
+            partial.put("text", "Synthèse partielle : " + dropped + " packages non pris en compte (budget)");
+            partial.put("sources", List.of());
+            partial.put("unsourced", false);
+            points.add(partial);
+        }
+        out.put("attentionPoints", points);
         out.put("aiGenerated", true);
         return out;
     }
