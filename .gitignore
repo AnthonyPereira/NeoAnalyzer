@@ -13,3 +13,6 @@ graphify-out/cache/
 .idea/
 .vscode/
 *.iml
+
+backend/src/main/resources/static/
+demo/*.db

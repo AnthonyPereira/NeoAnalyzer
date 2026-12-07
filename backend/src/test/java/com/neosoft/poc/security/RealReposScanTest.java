@@ -132,8 +132,12 @@ class RealReposScanTest {
         md.append("\nRépartition par règle (bankflow) : ").append(ruleCounts(bankId)).append("\n\nRépartition par règle (ecommerce) : ")
                 .append(ruleCounts(ecoId)).append("\n");
         Path out = Path.of("../eval/results/security-scan.md");
-        Files.createDirectories(out.getParent());
-        Files.writeString(out, md.toString());
+        if (Boolean.getBoolean("eval.write")) {
+            Files.createDirectories(out.getParent());
+            Files.writeString(out, md.toString());
+        } else {
+            System.out.println(md);
+        }
 
         // aucun secret en clair dans les preuves enregistrées
         for (String evidence : jdbc.queryForList("SELECT evidence FROM findings WHERE analysis_id IN (?,?) AND evidence IS NOT NULL",

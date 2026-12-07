@@ -105,7 +105,11 @@ class QualityRealReposTest {
         }
         sb.append("\nPré-audit assisté par IA — ne remplace pas un audit professionnel (ici : règles déterministes uniquement).\n");
         Path out = Path.of("../eval/results/quality.md");
-        Files.createDirectories(out.getParent());
-        Files.writeString(out, sb.toString(), StandardCharsets.UTF_8);
+        if (Boolean.getBoolean("eval.write")) {
+            Files.createDirectories(out.getParent());
+            Files.writeString(out, sb.toString(), StandardCharsets.UTF_8);
+        } else {
+            System.out.println(sb);
+        }
     }
 }
