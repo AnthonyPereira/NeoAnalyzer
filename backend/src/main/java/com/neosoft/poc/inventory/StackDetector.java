@@ -327,7 +327,8 @@ public class StackDetector {
                     version = boot.version();
                 }
                 if (boot == null && bootDep) {
-                    acc.stack("FRAMEWORK", BOOT, null, p.path, d.line());
+                    // pas de parent/BOM Spring Boot : on déduit la version d'un starter à version explicite
+                    acc.stack("FRAMEWORK", BOOT, d.artifact().startsWith("spring-boot-starter") ? version : null, p.path, d.line());
                 }
                 acc.dep("Maven", d.name(), version, d.scope() == null ? "compile" : d.scope(), p.path, d.line());
                 classifyJava(acc, d.group(), d.artifact(), version, p.path, d.line());
