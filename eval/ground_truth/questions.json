@@ -1,0 +1,312 @@
+[
+ {
+  "id": "Q01",
+  "repo": "ecommerce",
+  "question": "Où est calculé le prix TTC d'un produit ?",
+  "expectedAnswer": "Dans CalculateProductPriceUseCase.calculatePriceTtc : prix HT multiplié par (1 + taux de TVA de la catégorie / 100), arrondi à 2 décimales.",
+  "expectedSources": [
+   {
+    "file": "ecommerce/src/main/java/ecommerce/domain/service/CalculateProductPriceUseCase.java",
+    "line": 106
+   }
+  ],
+  "type": "LOCATION"
+ },
+ {
+  "id": "Q02",
+  "repo": "ecommerce",
+  "question": "Quels endpoints expose l'API ecommerce ?",
+  "expectedAnswer": "POST /auth/login (AuthController.login) et GET /products (ProductController.getProducts).",
+  "expectedSources": [
+   {
+    "file": "ecommerce/src/main/java/ecommerce/api/AuthController.java",
+    "line": 24
+   },
+   {
+    "file": "ecommerce/src/main/java/ecommerce/api/ProductController.java",
+    "line": 37
+   }
+  ],
+  "type": "FACT"
+ },
+ {
+  "id": "Q03",
+  "repo": "ecommerce",
+  "question": "Comment est géré le mot de passe des utilisateurs ?",
+  "expectedAnswer": "Hachage BCrypt (BCryptPasswordEncoder) ; la vérification se fait avec passwordEncoder.matches dans LoginUseCase.",
+  "expectedSources": [
+   {
+    "file": "ecommerce/src/main/java/ecommerce/config/DomainConfig.java",
+    "line": 39
+   },
+   {
+    "file": "ecommerce/src/main/java/ecommerce/domain/service/LoginUseCase.java",
+    "line": 38
+   }
+  ],
+  "type": "FACT"
+ },
+ {
+  "id": "Q04",
+  "repo": "ecommerce",
+  "question": "Quelle entité représente la remise globale d'une entreprise ?",
+  "expectedAnswer": "CompanyDiscountJpaEntity (modèle de domaine CompanyDiscount).",
+  "expectedSources": [
+   {
+    "file": "ecommerce/src/main/java/ecommerce/database/model/CompanyDiscountJpaEntity.java",
+    "line": 13
+   }
+  ],
+  "type": "FACT"
+ },
+ {
+  "id": "Q05",
+  "repo": "ecommerce",
+  "question": "Comment est limité le nombre de tentatives de connexion ?",
+  "expectedAnswer": "LoginAttemptService vérifie (checkAttempts) puis enregistre les échecs par email et par IP (hachés en HMAC-SHA256) ; seuils 5 par email et 20 par IP, fenêtre et blocage de 15 minutes, configurés dans application.yml.",
+  "expectedSources": [
+   {
+    "file": "ecommerce/src/main/java/ecommerce/domain/service/LoginAttemptService.java",
+    "line": 33
+   },
+   {
+    "file": "ecommerce/src/main/resources/application.yml",
+    "line": 5
+   },
+   {
+    "file": "ecommerce/src/main/resources/application.yml",
+    "line": 7
+   }
+  ],
+  "type": "EXPLANATION"
+ },
+ {
+  "id": "Q06",
+  "repo": "ecommerce",
+  "question": "Quels rôles utilisateur existent ?",
+  "expectedAnswer": "ADMIN, USER et PRO.",
+  "expectedSources": [
+   {
+    "file": "ecommerce/src/main/java/ecommerce/domain/model/Role.java",
+    "line": 3
+   }
+  ],
+  "type": "FACT"
+ },
+ {
+  "id": "Q07",
+  "repo": "ecommerce",
+  "question": "Comment est déterminé le prix affiché à un utilisateur PRO ?",
+  "expectedAnswer": "Dans getProfessionalPrice : prix fixe entreprise/produit, sinon remise spécifique produit/entreprise sur le prix public HT, sinon remise globale de l'entreprise, sinon prix public HT. Résultat HT.",
+  "expectedSources": [
+   {
+    "file": "ecommerce/src/main/java/ecommerce/domain/service/CalculateProductPriceUseCase.java",
+    "line": 51
+   }
+  ],
+  "type": "EXPLANATION"
+ },
+ {
+  "id": "Q08",
+  "repo": "ecommerce",
+  "question": "Quel endpoint permet de passer une commande ?",
+  "expectedAnswer": "NOT_FOUND",
+  "expectedSources": [],
+  "type": "FACT"
+ },
+ {
+  "id": "Q09",
+  "repo": "bankflow",
+  "question": "Où est vérifié qu'un compte a un solde suffisant ?",
+  "expectedAnswer": "Dans Account.debit : si le nouveau solde est négatif, InsufficientFundsException est levée.",
+  "expectedSources": [
+   {
+    "file": "services/banking-service/src/main/java/com/bankflow/banking/domain/account/Account.java",
+    "line": 97
+   }
+  ],
+  "type": "LOCATION"
+ },
+ {
+  "id": "Q10",
+  "repo": "bankflow",
+  "question": "Quels endpoints concernent les virements ?",
+  "expectedAnswer": "POST /transfers (création, avec en-tête Idempotency-Key) et GET /transfers/{id}.",
+  "expectedSources": [
+   {
+    "file": "services/banking-service/src/main/java/com/bankflow/banking/api/transfer/TransferController.java",
+    "line": 44
+   },
+   {
+    "file": "services/banking-service/src/main/java/com/bankflow/banking/api/transfer/TransferController.java",
+    "line": 79
+   }
+  ],
+  "type": "FACT"
+ },
+ {
+  "id": "Q11",
+  "repo": "bankflow",
+  "question": "Quelle entité représente une écriture du grand livre ?",
+  "expectedAnswer": "LedgerEntry (table ledger_entries) dans banking-service.",
+  "expectedSources": [
+   {
+    "file": "services/banking-service/src/main/java/com/bankflow/banking/domain/ledger/LedgerEntry.java",
+    "line": 22
+   }
+  ],
+  "type": "FACT"
+ },
+ {
+  "id": "Q12",
+  "repo": "bankflow",
+  "question": "Comment est géré le mot de passe des utilisateurs ?",
+  "expectedAnswer": "PasswordEncoder délégant de Spring Security (préfixe {bcrypt}, BCrypt par défaut) ; la vérification est faite dans LoginService avec passwordEncoder.matches, avec un hachage leurre pour les comptes inconnus.",
+  "expectedSources": [
+   {
+    "file": "services/auth-service/src/main/java/com/bankflow/auth/infrastructure/config/ApplicationConfig.java",
+    "line": 22
+   },
+   {
+    "file": "services/auth-service/src/main/java/com/bankflow/auth/application/login/LoginService.java",
+    "line": 65
+   }
+  ],
+  "type": "EXPLANATION"
+ },
+ {
+  "id": "Q13",
+  "repo": "bankflow",
+  "question": "Quelle est la durée de vie du jeton d'accès et du refresh token ?",
+  "expectedAnswer": "Jeton d'accès : 15 minutes (PT15M) ; refresh token : 7 jours (P7D).",
+  "expectedSources": [
+   {
+    "file": "services/auth-service/src/main/resources/application.yaml",
+    "line": 45
+   },
+   {
+    "file": "services/auth-service/src/main/resources/application.yaml",
+    "line": 53
+   }
+  ],
+  "type": "FACT"
+ },
+ {
+  "id": "Q14",
+  "repo": "bankflow",
+  "question": "Comment évite-t-on qu'un virement soit exécuté deux fois ?",
+  "expectedAnswer": "Par une clé d'idempotence (en-tête Idempotency-Key) : IdempotencyExecutor.execute rejoue la même réponse pour une même clé et même empreinte de requête ; durée de conservation 24 h.",
+  "expectedSources": [
+   {
+    "file": "services/banking-service/src/main/java/com/bankflow/banking/api/transfer/TransferController.java",
+    "line": 60
+   },
+   {
+    "file": "services/banking-service/src/main/java/com/bankflow/banking/application/idempotency/IdempotencyExecutor.java",
+    "line": 38
+   },
+   {
+    "file": "services/banking-service/src/main/resources/application.yaml",
+    "line": 73
+   }
+  ],
+  "type": "EXPLANATION"
+ },
+ {
+  "id": "Q15",
+  "repo": "bankflow",
+  "question": "Quelles routes du service bancaire sont réservées aux administrateurs ?",
+  "expectedAnswer": "GET /accounts/summary et POST /transactions/*/compensations (hasAuthority ROLE_ADMIN dans la configuration de sécurité).",
+  "expectedSources": [
+   {
+    "file": "services/banking-service/src/main/java/com/bankflow/banking/infrastructure/security/SecurityConfig.java",
+    "line": 68
+   },
+   {
+    "file": "services/banking-service/src/main/java/com/bankflow/banking/infrastructure/security/SecurityConfig.java",
+    "line": 71
+   }
+  ],
+  "type": "FACT"
+ },
+ {
+  "id": "Q16",
+  "repo": "bankflow",
+  "question": "Quels topics Kafka sont utilisés ?",
+  "expectedAnswer": "bank.users (publié par auth-service, consommé par customer-service) et bank.customers (publié par customer-service, consommé par banking-service).",
+  "expectedSources": [
+   {
+    "file": "services/auth-service/src/main/java/com/bankflow/auth/infrastructure/kafka/UserRegisteredPublisher.java",
+    "line": 22
+   },
+   {
+    "file": "services/customer-service/src/main/java/com/bankflow/customer/infrastructure/kafka/CustomerEventPublisher.java",
+    "line": 26
+   },
+   {
+    "file": "services/banking-service/src/main/java/com/bankflow/banking/infrastructure/kafka/CustomerEventsConsumer.java",
+    "line": 27
+   }
+  ],
+  "type": "FACT"
+ },
+ {
+  "id": "Q17",
+  "repo": "bankflow",
+  "question": "Où est implémentée l'authentification à deux facteurs (TOTP) ?",
+  "expectedAnswer": "NOT_FOUND",
+  "expectedSources": [],
+  "type": "LOCATION"
+ },
+ {
+  "id": "Q18",
+  "repo": "*",
+  "question": "Quels projets utilisent Spring Boot ?",
+  "expectedAnswer": "ecommerce (backend ecommerce/) et bankflow (services/*).",
+  "expectedSources": [
+   {
+    "file": "ecommerce/ecommerce/pom.xml",
+    "line": 32
+   },
+   {
+    "file": "bankflow/services/auth-service/pom.xml",
+    "line": 7
+   }
+  ],
+  "type": "FACT"
+ },
+ {
+  "id": "Q19",
+  "repo": "*",
+  "question": "Quels projets ont un front Angular ?",
+  "expectedAnswer": "ecommerce (frontend-ecommerce) et bankflow (frontend/bankflow-web).",
+  "expectedSources": [
+   {
+    "file": "ecommerce/frontend-ecommerce/package.json",
+    "line": 18
+   },
+   {
+    "file": "bankflow/frontend/bankflow-web/package.json",
+    "line": 21
+   }
+  ],
+  "type": "FACT"
+ },
+ {
+  "id": "Q20",
+  "repo": "*",
+  "question": "Quels projets utilisent PostgreSQL ?",
+  "expectedAnswer": "ecommerce (driver postgresql) et bankflow (customer-service et autres services, driver postgresql).",
+  "expectedSources": [
+   {
+    "file": "ecommerce/ecommerce/pom.xml",
+    "line": 57
+   },
+   {
+    "file": "bankflow/services/customer-service/pom.xml",
+    "line": 72
+   }
+  ],
+  "type": "FACT"
+ }
+]

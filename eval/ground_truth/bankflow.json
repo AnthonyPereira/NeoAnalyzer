@@ -1,0 +1,1980 @@
+{
+ "repo": "bankflow",
+ "commitSha": "30ddd7fb316b6ea569f8ab7d11ca09d1a333ada1",
+ "branch": "develop",
+ "partial": false,
+ "modules": [
+  {
+   "name": "api-gateway",
+   "package": "com.bankflow.gateway",
+   "responsibility": "Point d'entrée : validation JWT, CORS, limitation de débit, en-têtes d'identité, identifiant de corrélation"
+  },
+  {
+   "name": "auth-service",
+   "package": "com.bankflow.auth",
+   "responsibility": "Inscription, connexion, refresh tokens, émission des JWT RS256, JWKS, comptes de démo"
+  },
+  {
+   "name": "customer-service",
+   "package": "com.bankflow.customer",
+   "responsibility": "Profils clients, administration (recherche, statut), événements Kafka bank.customers"
+  },
+  {
+   "name": "banking-service",
+   "package": "com.bankflow.banking",
+   "responsibility": "Comptes, dépôts/retraits, virements, transactions et grand livre, idempotence, compensations"
+  },
+  {
+   "name": "analytics-fraud-service",
+   "package": "com.bankflow.analytics",
+   "responsibility": "Squelette du service d'analyse de fraude (configuration de sécurité uniquement)"
+  },
+  {
+   "name": "notification-service",
+   "package": "com.bankflow.notification",
+   "responsibility": "Squelette du service de notification (configuration de sécurité uniquement)"
+  }
+ ],
+ "entities": [
+  {
+   "fqn": "com.bankflow.auth.domain.token.RefreshToken",
+   "file": "services/auth-service/src/main/java/com/bankflow/auth/domain/token/RefreshToken.java",
+   "line": 19
+  },
+  {
+   "fqn": "com.bankflow.auth.domain.user.User",
+   "file": "services/auth-service/src/main/java/com/bankflow/auth/domain/user/User.java",
+   "line": 17
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.account.Account",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/domain/account/Account.java",
+   "line": 22
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.customer.CustomerRef",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/domain/customer/CustomerRef.java",
+   "line": 18
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.ledger.LedgerEntry",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/domain/ledger/LedgerEntry.java",
+   "line": 22
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.transaction.Transaction",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/domain/transaction/Transaction.java",
+   "line": 25
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.transfer.Transfer",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/domain/transfer/Transfer.java",
+   "line": 24
+  },
+  {
+   "fqn": "com.bankflow.customer.domain.customer.Customer",
+   "file": "services/customer-service/src/main/java/com/bankflow/customer/domain/customer/Customer.java",
+   "line": 19
+  }
+ ],
+ "endpoints": [
+  {
+   "method": "GET",
+   "path": "/**",
+   "controller": "com.bankflow.gateway.error.FallbackController",
+   "handler": "respondToUnknownRead",
+   "file": "services/api-gateway/src/main/java/com/bankflow/gateway/error/FallbackController.java",
+   "line": 18
+  },
+  {
+   "method": "HEAD",
+   "path": "/**",
+   "controller": "com.bankflow.gateway.error.FallbackController",
+   "handler": "respondToUnknownRead",
+   "file": "services/api-gateway/src/main/java/com/bankflow/gateway/error/FallbackController.java",
+   "line": 18
+  },
+  {
+   "method": "OPTIONS",
+   "path": "/**",
+   "controller": "com.bankflow.gateway.error.FallbackController",
+   "handler": "respondToUnknownRead",
+   "file": "services/api-gateway/src/main/java/com/bankflow/gateway/error/FallbackController.java",
+   "line": 18
+  },
+  {
+   "method": "POST",
+   "path": "/**",
+   "controller": "com.bankflow.gateway.error.FallbackController",
+   "handler": "respondToUnknownWrite",
+   "file": "services/api-gateway/src/main/java/com/bankflow/gateway/error/FallbackController.java",
+   "line": 26
+  },
+  {
+   "method": "PUT",
+   "path": "/**",
+   "controller": "com.bankflow.gateway.error.FallbackController",
+   "handler": "respondToUnknownWrite",
+   "file": "services/api-gateway/src/main/java/com/bankflow/gateway/error/FallbackController.java",
+   "line": 26
+  },
+  {
+   "method": "PATCH",
+   "path": "/**",
+   "controller": "com.bankflow.gateway.error.FallbackController",
+   "handler": "respondToUnknownWrite",
+   "file": "services/api-gateway/src/main/java/com/bankflow/gateway/error/FallbackController.java",
+   "line": 26
+  },
+  {
+   "method": "DELETE",
+   "path": "/**",
+   "controller": "com.bankflow.gateway.error.FallbackController",
+   "handler": "respondToUnknownWrite",
+   "file": "services/api-gateway/src/main/java/com/bankflow/gateway/error/FallbackController.java",
+   "line": 26
+  },
+  {
+   "method": "POST",
+   "path": "/auth/register",
+   "controller": "com.bankflow.auth.api.auth.AuthController",
+   "handler": "register",
+   "file": "services/auth-service/src/main/java/com/bankflow/auth/api/auth/AuthController.java",
+   "line": 58
+  },
+  {
+   "method": "POST",
+   "path": "/auth/login",
+   "controller": "com.bankflow.auth.api.auth.AuthController",
+   "handler": "login",
+   "file": "services/auth-service/src/main/java/com/bankflow/auth/api/auth/AuthController.java",
+   "line": 65
+  },
+  {
+   "method": "POST",
+   "path": "/auth/refresh",
+   "controller": "com.bankflow.auth.api.auth.AuthController",
+   "handler": "refresh",
+   "file": "services/auth-service/src/main/java/com/bankflow/auth/api/auth/AuthController.java",
+   "line": 71
+  },
+  {
+   "method": "POST",
+   "path": "/auth/logout",
+   "controller": "com.bankflow.auth.api.auth.AuthController",
+   "handler": "logout",
+   "file": "services/auth-service/src/main/java/com/bankflow/auth/api/auth/AuthController.java",
+   "line": 81
+  },
+  {
+   "method": "GET",
+   "path": "/auth/me",
+   "controller": "com.bankflow.auth.api.auth.AuthController",
+   "handler": "getCurrentUser",
+   "file": "services/auth-service/src/main/java/com/bankflow/auth/api/auth/AuthController.java",
+   "line": 92
+  },
+  {
+   "method": "GET",
+   "path": "/auth/demo-accounts",
+   "controller": "com.bankflow.auth.api.demo.DemoAccountsController",
+   "handler": "list",
+   "file": "services/auth-service/src/main/java/com/bankflow/auth/api/demo/DemoAccountsController.java",
+   "line": 19
+  },
+  {
+   "method": "GET",
+   "path": "/.well-known/jwks.json",
+   "controller": "com.bankflow.auth.api.jwks.JwksController",
+   "handler": "getJwks",
+   "file": "services/auth-service/src/main/java/com/bankflow/auth/api/jwks/JwksController.java",
+   "line": 22
+  },
+  {
+   "method": "POST",
+   "path": "/accounts",
+   "controller": "com.bankflow.banking.api.account.AccountController",
+   "handler": "createAccount",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/api/account/AccountController.java",
+   "line": 42
+  },
+  {
+   "method": "GET",
+   "path": "/accounts",
+   "controller": "com.bankflow.banking.api.account.AccountController",
+   "handler": "listAccounts",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/api/account/AccountController.java",
+   "line": 69
+  },
+  {
+   "method": "GET",
+   "path": "/accounts/summary",
+   "controller": "com.bankflow.banking.api.account.AccountController",
+   "handler": "getSummary",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/api/account/AccountController.java",
+   "line": 88
+  },
+  {
+   "method": "GET",
+   "path": "/accounts/{id}",
+   "controller": "com.bankflow.banking.api.account.AccountController",
+   "handler": "getAccount",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/api/account/AccountController.java",
+   "line": 93
+  },
+  {
+   "method": "GET",
+   "path": "/accounts/{id}/balance",
+   "controller": "com.bankflow.banking.api.account.AccountController",
+   "handler": "getBalance",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/api/account/AccountController.java",
+   "line": 98
+  },
+  {
+   "method": "POST",
+   "path": "/accounts/{id}/close",
+   "controller": "com.bankflow.banking.api.account.AccountController",
+   "handler": "closeAccount",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/api/account/AccountController.java",
+   "line": 104
+  },
+  {
+   "method": "POST",
+   "path": "/accounts/{id}/deposits",
+   "controller": "com.bankflow.banking.api.operation.OperationController",
+   "handler": "createDeposit",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/api/operation/OperationController.java",
+   "line": 44
+  },
+  {
+   "method": "POST",
+   "path": "/accounts/{id}/withdrawals",
+   "controller": "com.bankflow.banking.api.operation.OperationController",
+   "handler": "createWithdrawal",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/api/operation/OperationController.java",
+   "line": 53
+  },
+  {
+   "method": "GET",
+   "path": "/transactions",
+   "controller": "com.bankflow.banking.api.transaction.TransactionController",
+   "handler": "listTransactions",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/api/transaction/TransactionController.java",
+   "line": 42
+  },
+  {
+   "method": "GET",
+   "path": "/transactions/{id}",
+   "controller": "com.bankflow.banking.api.transaction.TransactionController",
+   "handler": "getTransaction",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/api/transaction/TransactionController.java",
+   "line": 65
+  },
+  {
+   "method": "POST",
+   "path": "/transactions/{id}/compensations",
+   "controller": "com.bankflow.banking.api.transaction.TransactionController",
+   "handler": "createCompensation",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/api/transaction/TransactionController.java",
+   "line": 74
+  },
+  {
+   "method": "POST",
+   "path": "/transfers",
+   "controller": "com.bankflow.banking.api.transfer.TransferController",
+   "handler": "createTransfer",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/api/transfer/TransferController.java",
+   "line": 44
+  },
+  {
+   "method": "GET",
+   "path": "/transfers/{id}",
+   "controller": "com.bankflow.banking.api.transfer.TransferController",
+   "handler": "getTransfer",
+   "file": "services/banking-service/src/main/java/com/bankflow/banking/api/transfer/TransferController.java",
+   "line": 79
+  },
+  {
+   "method": "GET",
+   "path": "/customers/me",
+   "controller": "com.bankflow.customer.api.customer.CustomerController",
+   "handler": "getMyProfile",
+   "file": "services/customer-service/src/main/java/com/bankflow/customer/api/customer/CustomerController.java",
+   "line": 39
+  },
+  {
+   "method": "PUT",
+   "path": "/customers/me",
+   "controller": "com.bankflow.customer.api.customer.CustomerController",
+   "handler": "updateMyProfile",
+   "file": "services/customer-service/src/main/java/com/bankflow/customer/api/customer/CustomerController.java",
+   "line": 45
+  },
+  {
+   "method": "GET",
+   "path": "/customers/{id}",
+   "controller": "com.bankflow.customer.api.customer.CustomerController",
+   "handler": "getCustomer",
+   "file": "services/customer-service/src/main/java/com/bankflow/customer/api/customer/CustomerController.java",
+   "line": 53
+  },
+  {
+   "method": "GET",
+   "path": "/customers",
+   "controller": "com.bankflow.customer.api.customer.CustomerController",
+   "handler": "listCustomers",
+   "file": "services/customer-service/src/main/java/com/bankflow/customer/api/customer/CustomerController.java",
+   "line": 59
+  },
+  {
+   "method": "PUT",
+   "path": "/customers/{id}/status",
+   "controller": "com.bankflow.customer.api.customer.CustomerController",
+   "handler": "updateStatus",
+   "file": "services/customer-service/src/main/java/com/bankflow/customer/api/customer/CustomerController.java",
+   "line": 84
+  }
+ ],
+ "classes": [
+  {
+   "fqn": "com.bankflow.analytics.AnalyticsFraudServiceApplication",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.analytics.infrastructure.security.SecurityConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.gateway.ApiGatewayApplication",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.gateway.error.FallbackController",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.gateway.error.GatewayErrorFilter",
+   "kind": "CLASS",
+   "extends": "OncePerRequestFilter",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.gateway.error.ProblemResponses",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.gateway.filter.ClientAddressKeys",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.gateway.filter.CorrelationIdFilter",
+   "kind": "CLASS",
+   "extends": "OncePerRequestFilter",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.gateway.filter.IdentityHeadersFilter",
+   "kind": "CLASS",
+   "extends": "OncePerRequestFilter",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.gateway.filter.MutableHeadersRequest",
+   "kind": "CLASS",
+   "extends": "HttpServletRequestWrapper",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.gateway.filter.RateLimitBuckets",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.gateway.filter.RateLimitFilter",
+   "kind": "CLASS",
+   "extends": "OncePerRequestFilter",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.gateway.filter.RequestPaths",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.gateway.filter.UserRateLimitFilter",
+   "kind": "CLASS",
+   "extends": "OncePerRequestFilter",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.gateway.security.SecurityConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.AuthServiceApplication",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.api.auth.AuthController",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.api.auth.RefreshCookies",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.api.auth.UserMapper",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.api.auth.dto.LoginRequest",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.api.auth.dto.RegisterRequest",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.api.auth.dto.TokenResponse",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.api.auth.dto.UserResponse",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.api.demo.DemoAccountsController",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.api.error.ApiExceptionHandler",
+   "kind": "CLASS",
+   "extends": "ResponseEntityExceptionHandler",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.api.jwks.JwksController",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.application.demo.DemoAccounts",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.application.demo.model.DemoAccount",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.application.login.LoginService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.application.login.exception.InvalidCredentialsException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.application.registration.RegistrationService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.application.registration.exception.EmailAlreadyUsedException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.application.token.AccessTokenService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.application.token.RefreshTokenService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.application.token.exception.InvalidRefreshTokenException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.application.token.model.AccessToken",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.application.user.CurrentUserService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.application.user.exception.InvalidSessionException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.domain.token.RefreshToken",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.domain.token.RefreshTokenRepository",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": [
+    "JpaRepository"
+   ]
+  },
+  {
+   "fqn": "com.bankflow.auth.domain.token.RevocationReason",
+   "kind": "ENUM",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.domain.user.Role",
+   "kind": "ENUM",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.domain.user.User",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.domain.user.UserRepository",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": [
+    "JpaRepository"
+   ]
+  },
+  {
+   "fqn": "com.bankflow.auth.domain.user.event.UserRegistered",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.domain.user.exception.DemoAccountCannotBeDisabledException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.infrastructure.bootstrap.AdminAccountSeeder",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": [
+    "ApplicationRunner"
+   ]
+  },
+  {
+   "fqn": "com.bankflow.auth.infrastructure.bootstrap.DemoAccountsSeeder",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": [
+    "ApplicationRunner"
+   ]
+  },
+  {
+   "fqn": "com.bankflow.auth.infrastructure.config.ApplicationConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.infrastructure.kafka.UserRegisteredPublisher",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.infrastructure.kafka.UserRegisteredReplayer",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.infrastructure.openapi.OpenApiConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.infrastructure.security.SecurityConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.infrastructure.security.jwt.JwtConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.infrastructure.security.jwt.JwtProperties",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.auth.infrastructure.security.jwt.RsaKeyLoader",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.BankingServiceApplication",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.account.AccountController",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.account.dto.AccountResponse",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.account.dto.AccountSummaryResponse",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.account.dto.BalanceResponse",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.account.dto.CreateAccountRequest",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.error.ApiExceptionHandler",
+   "kind": "CLASS",
+   "extends": "ResponseEntityExceptionHandler",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.error.FieldValidationException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.operation.IdempotentResponses",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.operation.OperationController",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.operation.dto.OperationRequest",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.operation.validation.OperationAmountValidator",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": [
+    "ConstraintValidator"
+   ]
+  },
+  {
+   "fqn": "com.bankflow.banking.api.page.PageResponse",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.security.JwtActors",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.transaction.TransactionController",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.transaction.dto.CompensationRequest",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.transaction.dto.TransactionResponse",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.transfer.TransferController",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.transfer.dto.TransferRequest",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.api.transfer.dto.TransferResponse",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.account.AccountAccess",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.account.AccountService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.account.exception.AccountLimitReachedException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.account.exception.AccountNotFoundException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.account.exception.AccountNumberUnavailableException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.account.exception.CustomerNotFoundException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.account.exception.CustomerNotReadyException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.account.exception.CustomerSuspendedException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.account.model.AccountSummary",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.customer.CustomerRefSynchronizer",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.demo.DemoAccountsSeeder",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.demo.config.DemoAccountsProperties",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.idempotency.IdempotencyExecutor",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.idempotency.IdempotencyKeyPurger",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.idempotency.IdempotencyKeys",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.idempotency.RequestFingerprint",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.idempotency.exception.IdempotencyKeyReusedException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.idempotency.exception.InvalidIdempotencyKeyException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.idempotency.model.IdempotencyResult",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.idempotency.model.StoredResponse",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.operation.LedgerWriter",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.operation.OperationGuard",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.operation.OperationService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.transaction.CompensationService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.transaction.TransactionService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.transaction.exception.InvalidPeriodException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.transaction.exception.TransactionNotFoundException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.transaction.model.TransactionQuery",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.transaction.model.TransactionView",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.transfer.TransferService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.transfer.exception.DestinationAccountNotFoundException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.transfer.exception.SameAccountTransferException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.transfer.exception.TransferCurrencyMismatchException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.transfer.exception.TransferNotFoundException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.application.transfer.model.TransferView",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.account.Account",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.account.AccountNumberGenerator",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.account.AccountRepository",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": [
+    "JpaRepository",
+    "JpaSpecificationExecutor"
+   ]
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.account.AccountStatus",
+   "kind": "ENUM",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.account.exception.AccountBalanceNotZeroException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.account.exception.AccountClosedException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.account.exception.InsufficientFundsException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.customer.CustomerRef",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.customer.CustomerRefRepository",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": [
+    "JpaRepository"
+   ]
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.customer.CustomerStatus",
+   "kind": "ENUM",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.customer.event.CustomerRefCreated",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.ledger.LedgerAccount",
+   "kind": "ENUM",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.ledger.LedgerDirection",
+   "kind": "ENUM",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.ledger.LedgerEntry",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": [
+    "Persistable"
+   ]
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.ledger.LedgerEntryRepository",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": [
+    "JpaRepository"
+   ]
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.money.Currency",
+   "kind": "ENUM",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.money.Money",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.money.exception.CurrencyMismatchException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.transaction.Actor",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.transaction.PerformedByRole",
+   "kind": "ENUM",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.transaction.Transaction",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": [
+    "Persistable"
+   ]
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.transaction.TransactionRepository",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": [
+    "JpaRepository",
+    "JpaSpecificationExecutor"
+   ]
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.transaction.TransactionType",
+   "kind": "ENUM",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.transaction.exception.AlreadyCompensatedException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.transaction.exception.CompensationNotAllowedException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.transfer.Transfer",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": [
+    "Persistable"
+   ]
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.transfer.TransferRepository",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": [
+    "JpaRepository"
+   ]
+  },
+  {
+   "fqn": "com.bankflow.banking.domain.transfer.TransferStatus",
+   "kind": "ENUM",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.infrastructure.config.ApplicationConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.infrastructure.kafka.CustomerEventsConsumer",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.infrastructure.kafka.KafkaConsumerConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.infrastructure.openapi.OpenApiConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.banking.infrastructure.security.SecurityConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.CustomerServiceApplication",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.api.customer.CustomerController",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.api.customer.dto.CustomerResponse",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.api.customer.dto.PageResponse",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.api.customer.dto.UpdateContactRequest",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.api.customer.dto.UpdateStatusRequest",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.api.error.ApiExceptionHandler",
+   "kind": "CLASS",
+   "extends": "ResponseEntityExceptionHandler",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.api.error.InvalidTokenException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.application.customer.CustomerAdminService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.application.customer.CustomerProfileService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.application.customer.CustomerRegistrationService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.application.customer.DemoProfiles",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.application.customer.exception.CustomerNotFoundException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.application.customer.model.ContactDetails",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.application.customer.model.CurrentUser",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.domain.customer.Customer",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.domain.customer.CustomerRepository",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": [
+    "JpaRepository",
+    "JpaSpecificationExecutor"
+   ]
+  },
+  {
+   "fqn": "com.bankflow.customer.domain.customer.CustomerStatus",
+   "kind": "ENUM",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.domain.customer.event.CustomerCreated",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.domain.customer.event.CustomerUpdated",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.domain.customer.exception.DemoCustomerCannotBeSuspendedException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.infrastructure.config.ApplicationConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.infrastructure.kafka.CustomerEventPublisher",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.infrastructure.kafka.KafkaConsumerConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.infrastructure.kafka.UserRegisteredConsumer",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.infrastructure.openapi.OpenApiConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.customer.infrastructure.security.SecurityConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.notification.NotificationServiceApplication",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "com.bankflow.notification.infrastructure.security.SecurityConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  }
+ ],
+ "relations": [
+  {
+   "from": "com.bankflow.auth.api.auth.AuthController",
+   "to": "com.bankflow.auth.api.auth.RefreshCookies",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.api.auth.AuthController",
+   "to": "com.bankflow.auth.api.auth.UserMapper",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.api.auth.AuthController",
+   "to": "com.bankflow.auth.application.login.LoginService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.api.auth.AuthController",
+   "to": "com.bankflow.auth.application.registration.RegistrationService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.api.auth.AuthController",
+   "to": "com.bankflow.auth.application.token.AccessTokenService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.api.auth.AuthController",
+   "to": "com.bankflow.auth.application.token.RefreshTokenService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.api.auth.AuthController",
+   "to": "com.bankflow.auth.application.user.CurrentUserService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.api.auth.dto.UserResponse",
+   "to": "com.bankflow.auth.domain.user.Role",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.api.demo.DemoAccountsController",
+   "to": "com.bankflow.auth.application.demo.DemoAccounts",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.api.error.ApiExceptionHandler",
+   "to": "com.bankflow.auth.api.auth.RefreshCookies",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.application.demo.model.DemoAccount",
+   "to": "com.bankflow.auth.domain.user.Role",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.application.login.LoginService",
+   "to": "com.bankflow.auth.domain.user.UserRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.application.registration.RegistrationService",
+   "to": "com.bankflow.auth.application.demo.DemoAccounts",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.application.registration.RegistrationService",
+   "to": "com.bankflow.auth.domain.user.UserRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.application.token.AccessTokenService",
+   "to": "com.bankflow.auth.infrastructure.security.jwt.JwtProperties",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.application.token.RefreshTokenService",
+   "to": "com.bankflow.auth.domain.token.RefreshTokenRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.application.token.RefreshTokenService",
+   "to": "com.bankflow.auth.domain.user.UserRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.application.user.CurrentUserService",
+   "to": "com.bankflow.auth.domain.user.UserRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.domain.token.RefreshToken",
+   "to": "com.bankflow.auth.domain.token.RevocationReason",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.domain.user.User",
+   "to": "com.bankflow.auth.domain.user.Role",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.domain.user.event.UserRegistered",
+   "to": "com.bankflow.auth.domain.user.Role",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.infrastructure.bootstrap.AdminAccountSeeder",
+   "to": "com.bankflow.auth.application.demo.DemoAccounts",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.infrastructure.bootstrap.AdminAccountSeeder",
+   "to": "com.bankflow.auth.domain.user.UserRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.infrastructure.bootstrap.DemoAccountsSeeder",
+   "to": "com.bankflow.auth.application.demo.DemoAccounts",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.infrastructure.bootstrap.DemoAccountsSeeder",
+   "to": "com.bankflow.auth.domain.user.UserRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.infrastructure.kafka.UserRegisteredReplayer",
+   "to": "com.bankflow.auth.domain.user.UserRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.auth.infrastructure.kafka.UserRegisteredReplayer",
+   "to": "com.bankflow.auth.infrastructure.kafka.UserRegisteredPublisher",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.api.account.AccountController",
+   "to": "com.bankflow.banking.application.account.AccountService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.api.account.dto.AccountResponse",
+   "to": "com.bankflow.banking.domain.account.AccountStatus",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.api.account.dto.AccountResponse",
+   "to": "com.bankflow.banking.domain.money.Currency",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.api.account.dto.BalanceResponse",
+   "to": "com.bankflow.banking.domain.money.Currency",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.api.account.dto.CreateAccountRequest",
+   "to": "com.bankflow.banking.domain.money.Currency",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.api.operation.OperationController",
+   "to": "com.bankflow.banking.application.idempotency.IdempotencyExecutor",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.api.operation.OperationController",
+   "to": "com.bankflow.banking.application.operation.OperationService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.api.transaction.TransactionController",
+   "to": "com.bankflow.banking.application.transaction.CompensationService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.api.transaction.TransactionController",
+   "to": "com.bankflow.banking.application.transaction.TransactionService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.api.transfer.TransferController",
+   "to": "com.bankflow.banking.application.idempotency.IdempotencyExecutor",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.api.transfer.TransferController",
+   "to": "com.bankflow.banking.application.transfer.TransferService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.api.transfer.dto.TransferResponse",
+   "to": "com.bankflow.banking.domain.money.Currency",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.api.transfer.dto.TransferResponse",
+   "to": "com.bankflow.banking.domain.transaction.PerformedByRole",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.api.transfer.dto.TransferResponse",
+   "to": "com.bankflow.banking.domain.transfer.TransferStatus",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.account.AccountAccess",
+   "to": "com.bankflow.banking.domain.customer.CustomerRefRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.account.AccountService",
+   "to": "com.bankflow.banking.application.account.AccountAccess",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.account.AccountService",
+   "to": "com.bankflow.banking.domain.account.AccountNumberGenerator",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.account.AccountService",
+   "to": "com.bankflow.banking.domain.account.AccountRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.account.AccountService",
+   "to": "com.bankflow.banking.domain.customer.CustomerRefRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.customer.CustomerRefSynchronizer",
+   "to": "com.bankflow.banking.domain.customer.CustomerRefRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.demo.DemoAccountsSeeder",
+   "to": "com.bankflow.banking.application.account.AccountService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.demo.DemoAccountsSeeder",
+   "to": "com.bankflow.banking.application.demo.config.DemoAccountsProperties",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.demo.DemoAccountsSeeder",
+   "to": "com.bankflow.banking.application.operation.OperationService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.demo.DemoAccountsSeeder",
+   "to": "com.bankflow.banking.application.transfer.TransferService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.demo.DemoAccountsSeeder",
+   "to": "com.bankflow.banking.domain.account.AccountRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.demo.DemoAccountsSeeder",
+   "to": "com.bankflow.banking.domain.customer.CustomerRefRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.idempotency.model.IdempotencyResult",
+   "to": "com.bankflow.banking.application.idempotency.model.StoredResponse",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.operation.LedgerWriter",
+   "to": "com.bankflow.banking.domain.ledger.LedgerEntryRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.operation.LedgerWriter",
+   "to": "com.bankflow.banking.domain.transaction.TransactionRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.operation.OperationGuard",
+   "to": "com.bankflow.banking.application.account.AccountAccess",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.operation.OperationGuard",
+   "to": "com.bankflow.banking.domain.account.AccountRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.operation.OperationGuard",
+   "to": "com.bankflow.banking.domain.customer.CustomerRefRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.operation.OperationService",
+   "to": "com.bankflow.banking.application.operation.LedgerWriter",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.operation.OperationService",
+   "to": "com.bankflow.banking.application.operation.OperationGuard",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.operation.OperationService",
+   "to": "com.bankflow.banking.domain.account.AccountRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transaction.CompensationService",
+   "to": "com.bankflow.banking.application.account.AccountAccess",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transaction.CompensationService",
+   "to": "com.bankflow.banking.application.operation.LedgerWriter",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transaction.CompensationService",
+   "to": "com.bankflow.banking.application.operation.OperationGuard",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transaction.CompensationService",
+   "to": "com.bankflow.banking.domain.account.AccountRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transaction.CompensationService",
+   "to": "com.bankflow.banking.domain.transaction.TransactionRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transaction.TransactionService",
+   "to": "com.bankflow.banking.application.account.AccountAccess",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transaction.TransactionService",
+   "to": "com.bankflow.banking.domain.account.AccountRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transaction.TransactionService",
+   "to": "com.bankflow.banking.domain.transaction.TransactionRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transaction.TransactionService",
+   "to": "com.bankflow.banking.domain.transfer.TransferRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transaction.model.TransactionQuery",
+   "to": "com.bankflow.banking.domain.transaction.TransactionType",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transaction.model.TransactionView",
+   "to": "com.bankflow.banking.domain.ledger.LedgerDirection",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transaction.model.TransactionView",
+   "to": "com.bankflow.banking.domain.transaction.Transaction",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transfer.TransferService",
+   "to": "com.bankflow.banking.application.account.AccountAccess",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transfer.TransferService",
+   "to": "com.bankflow.banking.application.operation.LedgerWriter",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transfer.TransferService",
+   "to": "com.bankflow.banking.domain.account.AccountRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transfer.TransferService",
+   "to": "com.bankflow.banking.domain.customer.CustomerRefRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transfer.TransferService",
+   "to": "com.bankflow.banking.domain.transfer.TransferRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.application.transfer.model.TransferView",
+   "to": "com.bankflow.banking.domain.transfer.Transfer",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.domain.account.Account",
+   "to": "com.bankflow.banking.domain.account.AccountStatus",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.domain.account.Account",
+   "to": "com.bankflow.banking.domain.money.Currency",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.domain.customer.CustomerRef",
+   "to": "com.bankflow.banking.domain.customer.CustomerStatus",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.domain.ledger.LedgerEntry",
+   "to": "com.bankflow.banking.domain.ledger.LedgerAccount",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.domain.ledger.LedgerEntry",
+   "to": "com.bankflow.banking.domain.ledger.LedgerDirection",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.domain.ledger.LedgerEntry",
+   "to": "com.bankflow.banking.domain.money.Currency",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.domain.money.Money",
+   "to": "com.bankflow.banking.domain.money.Currency",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.domain.transaction.Actor",
+   "to": "com.bankflow.banking.domain.transaction.PerformedByRole",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.domain.transaction.Transaction",
+   "to": "com.bankflow.banking.domain.money.Currency",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.domain.transaction.Transaction",
+   "to": "com.bankflow.banking.domain.transaction.PerformedByRole",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.domain.transaction.Transaction",
+   "to": "com.bankflow.banking.domain.transaction.TransactionType",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.domain.transaction.TransactionType",
+   "to": "com.bankflow.banking.domain.ledger.LedgerDirection",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.domain.transfer.Transfer",
+   "to": "com.bankflow.banking.domain.money.Currency",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.domain.transfer.Transfer",
+   "to": "com.bankflow.banking.domain.transaction.PerformedByRole",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.domain.transfer.Transfer",
+   "to": "com.bankflow.banking.domain.transfer.TransferStatus",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.banking.infrastructure.kafka.CustomerEventsConsumer",
+   "to": "com.bankflow.banking.application.customer.CustomerRefSynchronizer",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.customer.api.customer.CustomerController",
+   "to": "com.bankflow.customer.application.customer.CustomerAdminService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.customer.api.customer.CustomerController",
+   "to": "com.bankflow.customer.application.customer.CustomerProfileService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.customer.api.customer.dto.CustomerResponse",
+   "to": "com.bankflow.customer.domain.customer.CustomerStatus",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.customer.api.customer.dto.UpdateStatusRequest",
+   "to": "com.bankflow.customer.domain.customer.CustomerStatus",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.customer.application.customer.CustomerAdminService",
+   "to": "com.bankflow.customer.domain.customer.CustomerRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.customer.application.customer.CustomerProfileService",
+   "to": "com.bankflow.customer.domain.customer.CustomerRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.customer.application.customer.CustomerRegistrationService",
+   "to": "com.bankflow.customer.domain.customer.CustomerRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.customer.domain.customer.Customer",
+   "to": "com.bankflow.customer.domain.customer.CustomerStatus",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.customer.domain.customer.event.CustomerCreated",
+   "to": "com.bankflow.customer.domain.customer.CustomerStatus",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.customer.domain.customer.event.CustomerUpdated",
+   "to": "com.bankflow.customer.domain.customer.CustomerStatus",
+   "kind": "FIELD"
+  },
+  {
+   "from": "com.bankflow.customer.infrastructure.kafka.UserRegisteredConsumer",
+   "to": "com.bankflow.customer.application.customer.CustomerRegistrationService",
+   "kind": "FIELD"
+  }
+ ],
+ "notes": "Annotations (@interface) et package-info.java non listés dans classes.",
+ "architectureStyle": "Microservices Spring Boot derrière une API Gateway, chaque service en couches api/application/domain/infrastructure ; communication asynchrone par Kafka (topics bank.users, bank.customers)",
+ "useCases": [
+  {
+   "name": "effectuer un virement",
+   "endpoint": "POST /transfers",
+   "chain": [
+    "TransferController.createTransfer",
+    "IdempotencyExecutor.execute",
+    "TransferService.createTransfer",
+    "Account.debit",
+    "Account.credit",
+    "LedgerWriter.saveWithAccountEntry"
+   ]
+  },
+  {
+   "name": "se connecter",
+   "endpoint": "POST /auth/login",
+   "chain": [
+    "AuthController.login",
+    "LoginService.authenticate",
+    "RefreshTokenService.issue",
+    "AccessTokenService.issue"
+   ]
+  },
+  {
+   "name": "déposer de l'argent",
+   "endpoint": "POST /accounts/{id}/deposits",
+   "chain": [
+    "OperationController.createDeposit",
+    "OperationService.deposit"
+   ]
+  }
+ ]
+}

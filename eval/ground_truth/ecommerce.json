@@ -1,0 +1,691 @@
+{
+ "repo": "ecommerce",
+ "commitSha": "dd99c1051020cb4f2f0be0ba4bec59f2b2e89bab",
+ "branch": "master",
+ "modules": [
+  {
+   "name": "api",
+   "package": "ecommerce.api",
+   "responsibility": "Contrôleurs REST (auth, produits), DTO, gestion des exceptions, accès à l'utilisateur courant"
+  },
+  {
+   "name": "domain",
+   "package": "ecommerce.domain",
+   "responsibility": "Modèle métier, ports, cas d'usage (login, recherche produits, calcul de prix), JWT et hachage des identifiants"
+  },
+  {
+   "name": "database",
+   "package": "ecommerce.database",
+   "responsibility": "Adaptateurs de persistance JPA implémentant les ports, entités JPA, mappers MapStruct, repositories"
+  },
+  {
+   "name": "config",
+   "package": "ecommerce.config",
+   "responsibility": "Configuration Spring : câblage du domaine, sécurité (JWT, CORS), propriétés de limitation des connexions"
+  }
+ ],
+ "entities": [
+  {
+   "fqn": "ecommerce.database.model.CompanyDiscountJpaEntity",
+   "file": "ecommerce/src/main/java/ecommerce/database/model/CompanyDiscountJpaEntity.java",
+   "line": 13
+  },
+  {
+   "fqn": "ecommerce.database.model.CompanyJpaEntity",
+   "file": "ecommerce/src/main/java/ecommerce/database/model/CompanyJpaEntity.java",
+   "line": 13
+  },
+  {
+   "fqn": "ecommerce.database.model.LoginAttemptJpaEntity",
+   "file": "ecommerce/src/main/java/ecommerce/database/model/LoginAttemptJpaEntity.java",
+   "line": 21
+  },
+  {
+   "fqn": "ecommerce.database.model.ProductCategoryJpaEntity",
+   "file": "ecommerce/src/main/java/ecommerce/database/model/ProductCategoryJpaEntity.java",
+   "line": 13
+  },
+  {
+   "fqn": "ecommerce.database.model.ProductCompanyDiscountJpaEntity",
+   "file": "ecommerce/src/main/java/ecommerce/database/model/ProductCompanyDiscountJpaEntity.java",
+   "line": 21
+  },
+  {
+   "fqn": "ecommerce.database.model.ProductJpaEntity",
+   "file": "ecommerce/src/main/java/ecommerce/database/model/ProductJpaEntity.java",
+   "line": 13
+  },
+  {
+   "fqn": "ecommerce.database.model.ProductPriceJpaEntity",
+   "file": "ecommerce/src/main/java/ecommerce/database/model/ProductPriceJpaEntity.java",
+   "line": 15
+  },
+  {
+   "fqn": "ecommerce.database.model.RoleJpaEntity",
+   "file": "ecommerce/src/main/java/ecommerce/database/model/RoleJpaEntity.java",
+   "line": 14
+  },
+  {
+   "fqn": "ecommerce.database.model.UserJpaEntity",
+   "file": "ecommerce/src/main/java/ecommerce/database/model/UserJpaEntity.java",
+   "line": 14
+  }
+ ],
+ "endpoints": [
+  {
+   "method": "POST",
+   "path": "/auth/login",
+   "controller": "ecommerce.api.AuthController",
+   "handler": "login",
+   "file": "ecommerce/src/main/java/ecommerce/api/AuthController.java",
+   "line": 24
+  },
+  {
+   "method": "GET",
+   "path": "/products",
+   "controller": "ecommerce.api.ProductController",
+   "handler": "getProducts",
+   "file": "ecommerce/src/main/java/ecommerce/api/ProductController.java",
+   "line": 37
+  }
+ ],
+ "classes": [
+  {
+   "fqn": "ecommerce.EcommerceApplication",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.api.AuthController",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.api.ProductController",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.api.dto.AuthResponseDto",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.api.dto.LoginRequestDto",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.api.dto.ProductResponseDto",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.api.exception.GlobalExceptionHandler",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.api.security.AuthenticateUserService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.config.DomainConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.config.LoginAttemptProperties",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.config.security.SecurityConfig",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.adapter.LoginAttemptAdapter",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": [
+    "ecommerce.domain.port.LoginAttemptPort"
+   ]
+  },
+  {
+   "fqn": "ecommerce.database.adapter.LoginAttemptTransactionAdapter",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.adapter.PricingAdapter",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": [
+    "ecommerce.domain.port.PricingPort"
+   ]
+  },
+  {
+   "fqn": "ecommerce.database.adapter.ProductAdapter",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": [
+    "ecommerce.domain.port.ProductPort"
+   ]
+  },
+  {
+   "fqn": "ecommerce.database.adapter.UserAdapter",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": [
+    "ecommerce.domain.port.UserPort"
+   ]
+  },
+  {
+   "fqn": "ecommerce.database.exception.LoginAttemptCreationConflictException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.mapper.CompanyDiscountMapper",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.mapper.ProductCompanyDiscountMapper",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.mapper.ProductMapper",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.mapper.ProductPriceMapper",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.mapper.UserMapper",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.model.CompanyDiscountJpaEntity",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.model.CompanyJpaEntity",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.model.LoginAttemptJpaEntity",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.model.ProductCategoryJpaEntity",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.model.ProductCompanyDiscountJpaEntity",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.model.ProductJpaEntity",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.model.ProductPriceJpaEntity",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.model.RoleJpaEntity",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.model.UserJpaEntity",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.database.repository.CompanyDiscountRepository",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": [
+    "JpaRepository"
+   ]
+  },
+  {
+   "fqn": "ecommerce.database.repository.CompanyRepository",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": [
+    "JpaRepository"
+   ]
+  },
+  {
+   "fqn": "ecommerce.database.repository.LoginAttemptRepository",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": [
+    "JpaRepository"
+   ]
+  },
+  {
+   "fqn": "ecommerce.database.repository.ProductCompanyDiscountRepository",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": [
+    "JpaRepository"
+   ]
+  },
+  {
+   "fqn": "ecommerce.database.repository.ProductPriceRepository",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": [
+    "JpaRepository"
+   ]
+  },
+  {
+   "fqn": "ecommerce.database.repository.ProductRepository",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": [
+    "JpaRepository"
+   ]
+  },
+  {
+   "fqn": "ecommerce.database.repository.UserRepository",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": [
+    "JpaRepository"
+   ]
+  },
+  {
+   "fqn": "ecommerce.domain.exception.LoginBlockedException",
+   "kind": "CLASS",
+   "extends": "RuntimeException",
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.model.Company",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.model.CompanyDiscount",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.model.LoginAttemptData",
+   "kind": "RECORD",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.model.Product",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.model.ProductCategory",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.model.ProductCompanyDiscount",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.model.ProductPrice",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.model.Role",
+   "kind": "ENUM",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.model.User",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.port.LoginAttemptPort",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.port.PricingPort",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.port.ProductPort",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.port.UserPort",
+   "kind": "INTERFACE",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.security.IdentifierHashService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.security.JwtService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.service.CalculateProductPriceUseCase",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.service.FindProductsUseCase",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.service.LoginAttemptService",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  },
+  {
+   "fqn": "ecommerce.domain.service.LoginUseCase",
+   "kind": "CLASS",
+   "extends": null,
+   "implements": []
+  }
+ ],
+ "relations": [
+  {
+   "from": "ecommerce.api.AuthController",
+   "to": "ecommerce.domain.security.JwtService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.api.AuthController",
+   "to": "ecommerce.domain.service.LoginUseCase",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.api.ProductController",
+   "to": "ecommerce.api.security.AuthenticateUserService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.api.ProductController",
+   "to": "ecommerce.domain.service.CalculateProductPriceUseCase",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.api.ProductController",
+   "to": "ecommerce.domain.service.FindProductsUseCase",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.api.security.AuthenticateUserService",
+   "to": "ecommerce.domain.port.UserPort",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.adapter.LoginAttemptAdapter",
+   "to": "ecommerce.database.adapter.LoginAttemptTransactionAdapter",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.adapter.LoginAttemptAdapter",
+   "to": "ecommerce.database.repository.LoginAttemptRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.adapter.LoginAttemptAdapter",
+   "to": "ecommerce.domain.port.LoginAttemptPort",
+   "kind": "IMPLEMENTS"
+  },
+  {
+   "from": "ecommerce.database.adapter.LoginAttemptTransactionAdapter",
+   "to": "ecommerce.database.repository.LoginAttemptRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.adapter.PricingAdapter",
+   "to": "ecommerce.database.mapper.CompanyDiscountMapper",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.adapter.PricingAdapter",
+   "to": "ecommerce.database.mapper.ProductCompanyDiscountMapper",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.adapter.PricingAdapter",
+   "to": "ecommerce.database.mapper.ProductPriceMapper",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.adapter.PricingAdapter",
+   "to": "ecommerce.database.repository.CompanyDiscountRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.adapter.PricingAdapter",
+   "to": "ecommerce.database.repository.ProductCompanyDiscountRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.adapter.PricingAdapter",
+   "to": "ecommerce.database.repository.ProductPriceRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.adapter.PricingAdapter",
+   "to": "ecommerce.domain.port.PricingPort",
+   "kind": "IMPLEMENTS"
+  },
+  {
+   "from": "ecommerce.database.adapter.ProductAdapter",
+   "to": "ecommerce.database.mapper.ProductMapper",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.adapter.ProductAdapter",
+   "to": "ecommerce.database.repository.ProductRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.adapter.ProductAdapter",
+   "to": "ecommerce.domain.port.ProductPort",
+   "kind": "IMPLEMENTS"
+  },
+  {
+   "from": "ecommerce.database.adapter.UserAdapter",
+   "to": "ecommerce.database.mapper.UserMapper",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.adapter.UserAdapter",
+   "to": "ecommerce.database.repository.UserRepository",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.adapter.UserAdapter",
+   "to": "ecommerce.domain.port.UserPort",
+   "kind": "IMPLEMENTS"
+  },
+  {
+   "from": "ecommerce.database.model.CompanyDiscountJpaEntity",
+   "to": "ecommerce.database.model.CompanyJpaEntity",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.model.ProductCompanyDiscountJpaEntity",
+   "to": "ecommerce.database.model.CompanyJpaEntity",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.model.ProductCompanyDiscountJpaEntity",
+   "to": "ecommerce.database.model.ProductJpaEntity",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.model.ProductJpaEntity",
+   "to": "ecommerce.database.model.ProductCategoryJpaEntity",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.model.ProductPriceJpaEntity",
+   "to": "ecommerce.database.model.CompanyJpaEntity",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.model.ProductPriceJpaEntity",
+   "to": "ecommerce.database.model.ProductJpaEntity",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.model.UserJpaEntity",
+   "to": "ecommerce.database.model.CompanyJpaEntity",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.database.model.UserJpaEntity",
+   "to": "ecommerce.database.model.RoleJpaEntity",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.domain.model.Product",
+   "to": "ecommerce.domain.model.ProductCategory",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.domain.model.User",
+   "to": "ecommerce.domain.model.Role",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.domain.service.CalculateProductPriceUseCase",
+   "to": "ecommerce.domain.port.PricingPort",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.domain.service.FindProductsUseCase",
+   "to": "ecommerce.domain.port.ProductPort",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.domain.service.LoginAttemptService",
+   "to": "ecommerce.config.LoginAttemptProperties",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.domain.service.LoginAttemptService",
+   "to": "ecommerce.domain.port.LoginAttemptPort",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.domain.service.LoginAttemptService",
+   "to": "ecommerce.domain.security.IdentifierHashService",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.domain.service.LoginUseCase",
+   "to": "ecommerce.domain.port.UserPort",
+   "kind": "FIELD"
+  },
+  {
+   "from": "ecommerce.domain.service.LoginUseCase",
+   "to": "ecommerce.domain.service.LoginAttemptService",
+   "kind": "FIELD"
+  }
+ ],
+ "architectureStyle": "Architecture hexagonale (ports et adaptateurs) sur Spring Boot : api (contrôleurs) -> domain (cas d'usage + ports) <- database (adaptateurs JPA), config pour le câblage",
+ "useCases": [
+  {
+   "name": "se connecter",
+   "endpoint": "POST /auth/login",
+   "chain": [
+    "AuthController.login",
+    "LoginUseCase.authenticate",
+    "LoginAttemptService.checkAttempts",
+    "UserPort.findPasswordHashByEmail",
+    "UserPort.findByEmail",
+    "JwtService.generateToken"
+   ]
+  },
+  {
+   "name": "consulter le catalogue avec prix",
+   "endpoint": "GET /products",
+   "chain": [
+    "ProductController.getProducts",
+    "FindProductsUseCase.executeAll",
+    "CalculateProductPriceUseCase.execute",
+    "PricingPort.getPublicPrice"
+   ]
+  }
+ ]
+}
