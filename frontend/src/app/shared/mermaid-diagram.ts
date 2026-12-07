@@ -17,6 +17,21 @@ async function loadMermaid(): Promise<MermaidApi> {
   return m;
 }
 
+/** Mermaid n'accepte pas deux rendus simultanés : on les enchaîne. */
+let queue: Promise<unknown> = Promise.resolve();
+function renderSerialized(id: string, def: string): Promise<{ svg: string }> {
+  const job = queue.then(async () => {
+    try {
+      return await (await loadMermaid()).render(id, def);
+    } finally {
+      document.getElementById(id)?.remove();
+      document.getElementById(`d${id}`)?.remove();
+    }
+  });
+  queue = job.catch(() => undefined);
+  return job;
+}
+
 /** Rendu Mermaid + zoom/déplacement + clic vers le code (E4-04) + export (E4-06). */
 @Component({
   selector: 'app-mermaid-diagram',
@@ -80,8 +95,7 @@ export class MermaidDiagramComponent implements OnDestroy {
     });
   }
 
-  ngOnDestroy() { this.seq++; this.pz?.destroy(); this.cleanup(); }
-  private cleanup() { document.querySelectorAll('[id^="dmmd-"], [id^="mmd-"]').forEach((n) => { if (!this.host().nativeElement.contains(n)) n.remove(); }); }
+  ngOnDestroy() { this.seq++; this.pz?.destroy(); }
 
   private async render(def: string, nodes: DiagramNode[]) {
     const run = ++this.seq;
@@ -89,8 +103,7 @@ export class MermaidDiagramComponent implements OnDestroy {
     this.error.set('');
     this.ready.set(false);
     try {
-      const mermaid = await loadMermaid();
-      const { svg } = await mermaid.render(`mmd-${++counter}`, def);
+      const { svg } = await renderSerialized(`mmd-${++counter}`, def);
       if (run !== this.seq) return;
       this.pz?.destroy();
       this.pz = null;
@@ -109,7 +122,6 @@ export class MermaidDiagramComponent implements OnDestroy {
       this.host().nativeElement.innerHTML = '';
       this.error.set(e instanceof Error ? e.message : String(e));
     } finally {
-      this.cleanup();
       if (run === this.seq) this.loading.set(false);
     }
   }
