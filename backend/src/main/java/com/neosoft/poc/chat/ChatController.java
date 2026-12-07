@@ -19,11 +19,11 @@ public class ChatController {
     public record ChatRequest(String question, Long analysisId) {
     }
 
-    private final ChatService service;
+    private final com.neosoft.poc.demo.DemoChatFallback demo;
     private final JdbcTemplate jdbc;
 
-    public ChatController(ChatService service, JdbcTemplate jdbc) {
-        this.service = service;
+    public ChatController(com.neosoft.poc.demo.DemoChatFallback demo, JdbcTemplate jdbc) {
+        this.demo = demo;
         this.jdbc = jdbc;
     }
 
@@ -36,7 +36,7 @@ public class ChatController {
         if (q.length() > 1000) {
             throw new IllegalArgumentException("La question est trop longue (1000 caractères maximum).");
         }
-        return service.ask(q, req.analysisId());
+        return demo.ask(q, req.analysisId());
     }
 
     @GetMapping("/suggestions")
