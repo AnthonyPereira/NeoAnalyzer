@@ -11,7 +11,7 @@ public final class SecretMasker {
 	private static final Pattern BEARER = Pattern.compile("(?i)(Authorization:\\s*Bearer\\s+)(\\S+)");
 	private static final Pattern AWS = Pattern.compile("\\bAKIA[0-9A-Z]{16}\\b");
 	private static final Pattern SK = Pattern.compile("\\bsk-[A-Za-z0-9_-]{8,}");
-	private static final Pattern GITHUB = Pattern.compile("\\bgh[pousr]_[A-Za-z0-9]{20,}");
+	private static final Pattern GITHUB = Pattern.compile("\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})");
 
 	private SecretMasker() {
 	}
