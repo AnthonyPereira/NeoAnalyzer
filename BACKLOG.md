@@ -196,6 +196,7 @@ Estimation en **points** (Fibonacci). Une story = une valeur démontrable.
 | E2-07 | Détecter les technologies obsolètes | S | 3 |
 | E2-08 | Historique des contributions | C | 3 |
 | E2-09 | Indicateur de concentration de connaissance | W | — |
+| E2-10 | Résumé de chaque application fait par IA | M | 3 |
 
 **E2-01 — Langages et frameworks.** *En tant que Marc, je veux connaître la stack de chaque dépôt.*
 - Langages (API GitHub) + frameworks détectés de façon déterministe (`pom.xml`, `build.gradle`, `package.json`, `requirements.txt`, `*.csproj`, `composer.json`, `CMakeLists.txt`…) : Spring Boot, Angular, Unity, etc.
@@ -210,6 +211,11 @@ Estimation en **points** (Fibonacci). Une story = une valeur démontrable.
 **E2-04 — Domaine métier.** *En tant que Marc, je veux une description fonctionnelle de chaque dépôt, même sans README.*
 - L'IA reçoit README + arborescence + noms des classes/entités principales, et renvoie : résumé (≤ 3 phrases), domaine (ex. « banque », « e-commerce », « jeu »), fonctionnalités clés, niveau de confiance.
 - Mention explicite « déduit par l'IA » et éléments ayant servi à la déduction.
+
+**E2-10 — Résumé de chaque application par IA.** *En tant que Marc, je veux un résumé rédigé par l'IA pour chaque dépôt, afin de comprendre l'application sans ouvrir le code.*
+- Un résumé par dépôt analysé, affiché sur la fiche et repris dans le catalogue (E2-05).
+- À articuler avec E2-04 (fiche `REPO_PROFILE`, résumé ≤ 3 phrases) et E3-06 (résumé d'architecture Java) : réutiliser plutôt que dupliquer.
+- Mention « déduit par l'IA », sources affichées, SHA du commit analysé.
 
 **E2-05 — Catalogue des applications.** Tableau filtrable : nom, domaine, stack, nb de fichiers, dernière activité, score de risque (alimenté par E5), lien vers la fiche détaillée.
 
