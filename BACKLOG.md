@@ -196,7 +196,7 @@ Estimation en **points** (Fibonacci). Une story = une valeur démontrable.
 | E2-07 | Détecter les technologies obsolètes | S | 3 |
 | E2-08 | Historique des contributions | C | 3 |
 | E2-09 | Indicateur de concentration de connaissance | W | — |
-| E2-10 | Résumé de chaque application fait par IA | M | 3 |
+| E2-10 | Résumé de chaque application fait par IA | M | 2 |
 
 **E2-01 — Langages et frameworks.** *En tant que Marc, je veux connaître la stack de chaque dépôt.*
 - Langages (API GitHub) + frameworks détectés de façon déterministe (`pom.xml`, `build.gradle`, `package.json`, `requirements.txt`, `*.csproj`, `composer.json`, `CMakeLists.txt`…) : Spring Boot, Angular, Unity, etc.
@@ -212,11 +212,6 @@ Estimation en **points** (Fibonacci). Une story = une valeur démontrable.
 - L'IA reçoit README + arborescence + noms des classes/entités principales, et renvoie : résumé (≤ 3 phrases), domaine (ex. « banque », « e-commerce », « jeu »), fonctionnalités clés, niveau de confiance.
 - Mention explicite « déduit par l'IA » et éléments ayant servi à la déduction.
 
-**E2-10 — Résumé de chaque application par IA.** *En tant que Marc, je veux un résumé rédigé par l'IA pour chaque dépôt, afin de comprendre l'application sans ouvrir le code.*
-- Un résumé par dépôt analysé, affiché sur la fiche et repris dans le catalogue (E2-05).
-- À articuler avec E2-04 (fiche `REPO_PROFILE`, résumé ≤ 3 phrases) et E3-06 (résumé d'architecture Java) : réutiliser plutôt que dupliquer.
-- Mention « déduit par l'IA », sources affichées, SHA du commit analysé.
-
 **E2-05 — Catalogue des applications.** Tableau filtrable : nom, domaine, stack, nb de fichiers, dernière activité, score de risque (alimenté par E5), lien vers la fiche détaillée.
 
 **E2-06 — Carte du patrimoine.** *En tant que Marc, je veux une vue graphique de mes applications regroupées par domaine et par stack.*
@@ -228,6 +223,13 @@ Estimation en **points** (Fibonacci). Une story = une valeur démontrable.
 **E2-08 — Historique des contributions.** Contributeurs et nombre de commits par dépôt / par dossier. ⚠️ Données limitées (un seul contributeur) — à valoriser quand d'autres dépôts seront autorisés. Ne jamais présenter comme une mesure de performance individuelle.
 
 **E2-09 — Concentration de connaissance.** *Won't* pour ce POC : sans données multi-contributeurs, la fonctionnalité serait vide. Réévaluer après accord pour d'autres dépôts.
+
+**E2-10 — Résumé de chaque application par IA.** *En tant que Marc, je veux un résumé détaillé de chaque dépôt, rédigé par l'IA, afin de comprendre l'application sans ouvrir le code.*
+- Apport par rapport à E2-04 : E2-04 donne une fiche courte (résumé ≤ 3 phrases, domaine, fonctionnalités clés). E2-10 l'étend en un résumé détaillé (1 à 2 paragraphes, ≤ 200 mots) : finalité, utilisateurs visés, fonctionnalités principales, grandes briques techniques. Même appel IA (`REPO_PROFILE`) enrichi d'un champ, pas de deuxième appel ni de deuxième schéma.
+- Tous les dépôts analysés, Java ou non (pour les dépôts non Java : README + arborescence + manifestes uniquement).
+- Le résumé d'architecture Java (E3-06) reste distinct (vue technique) : E2-10 ne le recalcule pas, la fiche renvoie vers lui quand il existe.
+- Affiché sur la fiche du dépôt et en aperçu dans le catalogue (E2-05), avec la mention « déduit par l'IA », les éléments sources et le SHA du commit analysé.
+- Si rien n'est déductible (dépôt sans README ni code exploitable), afficher « indéterminé » au lieu d'inventer.
 
 ---
 
@@ -455,7 +457,7 @@ Estimation en **points** (Fibonacci). Une story = une valeur démontrable.
 | Sprint | Objectif de sprint | Stories | Démo de fin de sprint |
 |---|---|---|---|
 | **S0** | Socle prêt, Qwen joignable | E0-01 à E0-07, E1-01 à E1-04 | Appel Qwen + liste de mes dépôts |
-| **S1** | Patrimoine visible (003) | E1-05, E2-01 à E2-05, E2-07, E8-01 | Catalogue + tableau de bord de mes 13 dépôts |
+| **S1** | Patrimoine visible (003) | E1-05, E2-01 à E2-05, E2-07, E2-10, E8-01 | Catalogue + tableau de bord de mes 13 dépôts |
 | **S2** | Comprendre `ecommerce` (001) | E3-01 à E3-04, E3-06, E3-07, E4-01, E4-02, E8-02, E8-03 | Résumé d'architecture + diagrammes de classes/packages |
 | **S3** | Sécurité (005) + qualité | E6-01 à E6-03, E6-06, E6-07, E5-01, E5-02, E8-04, E8-05, E9-02 | Rapport de sécurité de `bankflow` |
 | **S4** | Chat + gros dépôts | E7-01, E7-02, E7-04, E7-03, E0-05 (validation sur `bankflow`), E3-08, E4-03, E4-04, E8-06 | Questions sourcées sur le code et le patrimoine |
