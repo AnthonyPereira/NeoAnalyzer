@@ -57,11 +57,17 @@ public class DomainStep implements AnalysisStep {
                 ChatMessage.system("""
                         Tu es un analyste du patrimoine applicatif. À partir des éléments fournis, tu décris à quoi sert \
                         le dépôt et son domaine métier. Réponds uniquement par un objet JSON, en français, de la forme : \
-                        {"summary": "3 phrases maximum", "domain": "domaine métier en quelques mots", \
+                        {"summary": "3 phrases maximum", \
+                        "detailedSummary": "1 à 2 paragraphes, 200 mots maximum", \
+                        "domain": "domaine métier en quelques mots", \
                         "keyFeatures": ["fonctionnalité", ...], "confidence": "HIGH|MEDIUM|LOW", \
                         "evidence": ["fichier ou classe ayant servi à la déduction", ...]}. \
+                        detailedSummary décrit, pour un lecteur qui n'ouvrira pas le code : la finalité de l'application, \
+                        ses utilisateurs visés, ses fonctionnalités principales et ses grandes briques techniques. \
                         Le champ evidence doit citer précisément les éléments (fichiers, classes) sur lesquels tu t'appuies. \
-                        Si les éléments sont insuffisants, dis-le dans summary et mets confidence à LOW. N'invente rien."""),
+                        Si les éléments sont insuffisants, dis-le dans summary et mets confidence à LOW. \
+                        Si rien n'est déductible (ni README ni code exploitable), mets exactement "indéterminé" \
+                        dans detailedSummary. N'invente rien."""),
                 ChatMessage.user(buildPrompt(ctx)));
         RepoProfile profile = llm.chatJson(messages, RepoProfile.class, new LlmCallContext(ctx.analysisId(), "REPO_PROFILE"));
         jdbc.update("""

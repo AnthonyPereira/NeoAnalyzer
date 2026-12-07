@@ -102,6 +102,29 @@ public class InventoryQueries {
 
     /** Profil IA (marqué « déduit par l'IA ») ou null. */
     Map<String, Object> profile(long analysisId) {
+        RepoProfile p = readProfile(analysisId);
+        if (p == null) {
+            return null;
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("summary", p.summary());
+        m.put("detailedSummary", p.usableDetailedSummary()); // null : analyse antérieure à E2-10 ou indéterminé
+        m.put("undetermined", RepoProfile.isUndetermined(p.detailedSummary()));
+        m.put("domain", p.domain());
+        m.put("keyFeatures", p.keyFeatures());
+        m.put("confidence", p.confidence());
+        m.put("evidence", p.evidence());
+        m.put("aiGenerated", true);
+        m.put("note", "Déduit par l'IA");
+        m.put("commitSha", jdbc.queryForObject("SELECT commit_sha FROM analyses WHERE id = ?", String.class, analysisId));
+        m.put("hasArchitectureSummary", jdbc.queryForObject(
+                "SELECT count(*) FROM ai_results WHERE analysis_id = ? AND kind = 'ARCHITECTURE_SUMMARY' AND item_key = ''",
+                Integer.class, analysisId) > 0);
+        return m;
+    }
+
+    /** Fiche REPO_PROFILE brute, ou null si absente ou illisible. */
+    private RepoProfile readProfile(long analysisId) {
         List<String> rows = jdbc.queryForList(
                 "SELECT json FROM ai_results WHERE analysis_id = ? AND kind = 'REPO_PROFILE' AND item_key = ''",
                 String.class, analysisId);
@@ -109,19 +132,16 @@ public class InventoryQueries {
             return null;
         }
         try {
-            RepoProfile p = mapper.readValue(rows.get(0), RepoProfile.class);
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("summary", p.summary());
-            m.put("domain", p.domain());
-            m.put("keyFeatures", p.keyFeatures());
-            m.put("confidence", p.confidence());
-            m.put("evidence", p.evidence());
-            m.put("aiGenerated", true);
-            m.put("note", "Déduit par l'IA");
-            return m;
+            return mapper.readValue(rows.get(0), RepoProfile.class);
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** Aperçu du catalogue : résumé détaillé exploitable, sinon résumé court, tronqué à 200 caractères. */
+    static String buildCatalogPreview(RepoProfile p) {
+        String s = p.usableDetailedSummary() != null ? p.usableDetailedSummary() : p.summary();
+        return s == null || s.length() <= 200 ? s : s.substring(0, 199).stripTrailing() + "…";
     }
 
     // ---------------------------------------------------------------- risque
@@ -178,7 +198,9 @@ public class InventoryQueries {
             m.put("analysisId", aid == null ? null : aid.longValue());
             m.put("name", r.get("name"));
             m.put("private", ((Number) r.get("private")).intValue() == 1);
-            m.put("domain", aid == null ? null : domainOf(aid.longValue()));
+            RepoProfile profile = aid == null ? null : readProfile(aid.longValue());
+            m.put("domain", profile == null ? null : profile.domain());
+            m.put("summary", profile == null ? null : buildCatalogPreview(profile));
             m.put("stack", aid == null ? null : jdbc.query("""
                     SELECT kind, name, version FROM repo_stack WHERE analysis_id = ? AND kind <> 'CICD' ORDER BY id""",
                     (rs, i) -> {
@@ -197,8 +219,8 @@ public class InventoryQueries {
     }
 
     private String domainOf(long analysisId) {
-        Map<String, Object> p = profile(analysisId);
-        return p == null ? null : (String) p.get("domain");
+        RepoProfile p = readProfile(analysisId);
+        return p == null ? null : p.domain();
     }
 
     // ---------------------------------------------------------------- carte
