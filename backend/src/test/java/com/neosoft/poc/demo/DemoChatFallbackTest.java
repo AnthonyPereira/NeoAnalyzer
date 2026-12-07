@@ -92,7 +92,7 @@ class DemoChatFallbackTest {
                 new ChatResponse("v1", "FACT", List.of(new ChatSource("CODE", "l", null, "B.java", 2)), 1));
         DemoChatFallback d = fallback(false, 5, true, f);
         d.ask("Quelle est la réponse ?", null);
-        when(service.ask(anyString(), any())).thenReturn(new ChatResponse("v2", "FACT", List.of(), 1));
+        when(service.ask(anyString(), any())).thenReturn(new ChatResponse("v2", "FACT", List.of(new ChatSource("CODE", "l", null, "C.java", 1)), 1));
         d.ask("quelle est la reponse", null);
         List<DemoChatFallback.Entry> all = d.load();
         assertEquals(1, all.size());
@@ -100,5 +100,24 @@ class DemoChatFallbackTest {
         when(service.ask(anyString(), any())).thenReturn(new ChatResponse("nf", "NOT_FOUND", List.of(), 1));
         d.ask("Autre ?", null);
         assertEquals(1, d.load().size());
+    }
+
+    @Test
+    void answerWithoutSourceIsNotRecorded() throws Exception {
+        Path f = dir.resolve("nosrc.json");
+        when(service.ask(anyString(), any())).thenReturn(new ChatResponse("x", "FACT", List.of(), 1));
+        DemoChatFallback d = fallback(false, 5, true, f);
+        d.ask("Sans source ?", null);
+        assertFalse(Files.exists(f));
+    }
+
+    @Test
+    void unparsableFileIsNotOverwritten() throws Exception {
+        Path f = dir.resolve("bad.json");
+        Files.writeString(f, "{ pas du json");
+        when(service.ask(anyString(), any())).thenReturn(
+                new ChatResponse("v", "FACT", List.of(new ChatSource("CODE", "l", null, "B.java", 2)), 1));
+        fallback(false, 5, true, f).ask("Question ?", null);
+        assertEquals("{ pas du json", Files.readString(f));
     }
 }

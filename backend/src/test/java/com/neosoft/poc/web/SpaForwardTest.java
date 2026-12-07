@@ -18,7 +18,7 @@ class SpaForwardTest {
 
     @Test
     void frontRoutesForwardToIndex() throws Exception {
-        for (String p : new String[] {"/", "/repos", "/catalog", "/map", "/analyses/1", "/inconnu"}) {
+        for (String p : new String[] {"/", "/repos", "/catalog", "/map", "/analyses/1", "/analyses/1/x", "/inconnu"}) {
             mvc.perform(get(p)).andExpect(forwardedUrl("/index.html"));
         }
     }
@@ -26,5 +26,12 @@ class SpaForwardTest {
     @Test
     void apiIsNotForwarded() throws Exception {
         mvc.perform(get("/api/health")).andExpect(status().isOk());
+    }
+
+    @Test
+    void apiAndErrorAreNeverForwarded() throws Exception {
+        for (String p : new String[] {"/api", "/api/inconnu", "/error"}) {
+            mvc.perform(get(p)).andExpect(result -> org.junit.jupiter.api.Assertions.assertNull(result.getResponse().getForwardedUrl()));
+        }
     }
 }

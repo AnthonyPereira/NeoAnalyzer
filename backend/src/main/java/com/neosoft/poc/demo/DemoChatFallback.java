@@ -46,7 +46,7 @@ public class DemoChatFallback {
     private final int timeoutSeconds;
     private final boolean record;
     private final Path file;
-    private final ExecutorService executor = Executors.newCachedThreadPool(r -> {
+    private final ExecutorService executor = Executors.newFixedThreadPool(2, r -> {
         Thread t = new Thread(r, "demo-chat");
         t.setDaemon(true);
         return t;
@@ -64,6 +64,11 @@ public class DemoChatFallback {
         this.timeoutSeconds = timeoutSeconds;
         this.record = record;
         this.file = Path.of(file);
+    }
+
+    @jakarta.annotation.PreDestroy
+    void shutdown() {
+        executor.shutdownNow();
     }
 
     public ChatResponse ask(String question, Long analysisId) {
@@ -102,19 +107,26 @@ public class DemoChatFallback {
     }
 
     private ChatResponse recordIfNeeded(String question, Long analysisId, ChatResponse r) {
-        if (record && r != null && !"NOT_FOUND".equals(r.kind())) {
+        if (record && r != null && !"NOT_FOUND".equals(r.kind()) && r.sources() != null && !r.sources().isEmpty()) {
             try {
                 synchronized (this) {
                     String repo = repoOf(analysisId);
                     String key = normalize(question);
+                    if (Files.isRegularFile(file) && !parses()) {
+                        log.warn("{} illisible : réponse non enregistrée (fichier conservé)", file);
+                        return r;
+                    }
                     List<Entry> all = new ArrayList<>(load());
                     all.removeIf(e -> key.equals(normalize(e.question())) && repo.equals(e.analysisRepo()));
                     all.add(new Entry(question, repo, r.answer(), r.kind(), r.sources()));
                     if (file.getParent() != null) {
                         Files.createDirectories(file.getParent());
                     }
-                    Files.writeString(file, mapper.writerWithDefaultPrettyPrinter().writeValueAsString(all) + "\n",
+                    Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+                    Files.writeString(tmp, mapper.writerWithDefaultPrettyPrinter().writeValueAsString(all) + "\n",
                             StandardCharsets.UTF_8);
+                    Files.move(tmp, file, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 }
             } catch (IOException | RuntimeException e) {
                 log.warn("Enregistrement de la réponse de démo impossible : {}", e.getMessage());
@@ -123,7 +135,16 @@ public class DemoChatFallback {
         return r;
     }
 
-    List<Entry> load() {
+    private boolean parses() {
+        try {
+            mapper.readValue(Files.readString(file, StandardCharsets.UTF_8), new TypeReference<List<Entry>>() { });
+            return true;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    synchronized List<Entry> load() {
         try {
             if (!Files.isRegularFile(file)) {
                 return List.of();

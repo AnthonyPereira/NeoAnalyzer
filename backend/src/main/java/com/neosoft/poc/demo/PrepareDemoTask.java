@@ -84,6 +84,7 @@ public class PrepareDemoTask implements CommandLineRunner {
         } catch (RuntimeException e) {
             System.out.println("GitHub : API indisponible (" + e.getMessage() + "), dépôt GitHub ignoré.");
         }
+        int failures = missing;
         for (long repoId : ids) {
             String name = jdbc.queryForObject("SELECT full_name FROM repos WHERE id = ?", String.class, repoId);
             System.out.println("== Analyse de " + name + " ...");
@@ -94,6 +95,10 @@ public class PrepareDemoTask implements CommandLineRunner {
                 Thread.sleep(1000);
                 status = jdbc.queryForObject("SELECT status FROM analyses WHERE id = ?", String.class, aid);
             } while (!"DONE".equals(status) && !"FAILED".equals(status) && System.currentTimeMillis() - t0 < TIMEOUT_MS);
+            if (!"DONE".equals(status)) {
+                failures++;
+                status = "FAILED".equals(status) ? status : "EXPIRÉE";
+            }
             Map<String, Object> d = analyses.detail(aid);
             System.out.println("Analyse " + aid + " : " + status + (d.get("error") == null ? "" : " (" + d.get("error") + ")"));
             for (Object s : (List<?>) d.get("steps")) {
@@ -101,13 +106,16 @@ public class PrepareDemoTask implements CommandLineRunner {
                 System.out.println("  - " + m.get("step") + " : " + m.get("status") + (m.get("message") == null ? "" : " (" + m.get("message") + ")"));
             }
         }
-        return 0;
+        return failures > 0 ? 1 : 0;
     }
+
+    private int missing = 0;
 
     private void addLocal(List<Long> ids, String name, String dirName, String branch) {
         Path p = gtDir.resolve(dirName);
         if (!Files.isDirectory(p.resolve(".git"))) {
-            System.out.println("Clone local introuvable, ignoré : " + p);
+            missing++;
+            System.out.println("Dépôt git local introuvable (dossier absent ou sans .git), ignoré : " + p + " (vérifier POC_GT_DIR)");
             return;
         }
         ids.add(repos.upsertLocal(name, p.toString(), branch));

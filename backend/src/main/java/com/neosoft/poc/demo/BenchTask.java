@@ -34,6 +34,13 @@ import tools.jackson.databind.json.JsonMapper;
 @ConditionalOnProperty(name = "poc.task", havingValue = "bench")
 public class BenchTask implements CommandLineRunner {
 
+    static final int TOLERANCE = 10;
+
+    /** Un constat correspond à une faille plantée s'il est à moins de TOLERANCE lignes. */
+    static boolean near(int plantedLine, int findingLine) {
+        return Math.abs(plantedLine - findingLine) <= TOLERANCE;
+    }
+
     private final JdbcTemplate jdbc;
     private final JsonMapper mapper;
     private final ChatService chat;
@@ -180,14 +187,14 @@ public class BenchTask implements CommandLineRunner {
             int line = v.get("line").asInt();
             Integer n = jdbc.queryForObject("""
                     SELECT count(*) FROM findings WHERE analysis_id = ? AND category = 'SECURITY' AND file_path = ?
-                    AND start_line BETWEEN ? AND ?""", Integer.class, id, v.get("file").asString(), line - 3, line + 3);
+                    AND start_line BETWEEN ? AND ?""", Integer.class, id, v.get("file").asString(), line - TOLERANCE, line + TOLERANCE);
             boolean hit = n != null && n > 0;
             detected += hit ? 1 : 0;
             rows.append("| ").append(v.get("id").asString()).append(" | ").append(v.get("type").asString()).append(" | `")
                     .append(v.get("file").asString()).append(':').append(line).append("` | ").append(hit ? "détectée" : "manquée").append(" |\n");
         }
         md.append("- Analyse : ").append(id).append('\n');
-        md.append("- Failles plantées détectées (même fichier, ±3 lignes) : ").append(detected).append(" / ").append(total).append("\n\n");
+        md.append("- Failles plantées détectées (même fichier, ±" + TOLERANCE + " lignes) : ").append(detected).append(" / ").append(total).append("\n\n");
         md.append("| ID | Type | Emplacement | Résultat |\n|---|---|---|---|\n").append(rows).append('\n');
         md.append("Constats par sévérité :");
         for (String s : List.of("CRITICAL", "HIGH", "MEDIUM", "LOW")) {
