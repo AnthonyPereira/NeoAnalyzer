@@ -183,7 +183,7 @@ public class RepoController {
         if (row == null || row.get("local_path") == null) {
             throw new NoSuchElementException("Analyse introuvable : " + id);
         }
-        if (java.util.Arrays.asList(path.split("[/\\]")).contains("..") || path.startsWith("/") || path.contains("\\") || path.contains(":")) {
+        if (java.util.Arrays.asList(path.split("/")).contains("..") || path.startsWith("/") || path.contains("\\") || path.contains(":")) {
             throw new IllegalArgumentException("Chemin refusé : " + path);
         }
         Path root = Path.of((String) row.get("local_path")).toAbsolutePath().normalize();
