@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
-import { Finding, SecurityReport } from '../../core/models';
+import { Finding, FindingStatus, SecurityReport } from '../../core/models';
 import { SEVERITIES, sevClass, sevRank } from '../../core/util';
 import { SrcLinkComponent } from '../../shared/src-link';
 import { STATUSES } from './quality-tab';
@@ -14,11 +14,11 @@ import { STATUSES } from './quality-tab';
     <div class="disclaimer" role="note">{{ r()?.disclaimer ?? 'Pré-audit assisté par IA — ne remplace pas un audit de sécurité professionnel.' }}</div>
     @if (r(); as r) {
       <div class="row-flex">
-        <h2>Synthèse</h2> @if (r.aiGenerated) { <span class="badge ai">Généré par l'IA</span> }
+        <h2>Synthèse</h2> @if (r.summary.aiGenerated) { <span class="badge ai">Généré par l'IA</span> }
         <span class="spacer"></span>
         <a class="btn secondary small" [href]="mdUrl()" download="rapport-securite.md">Télécharger le rapport (Markdown)</a>
       </div>
-      @if (r.summary) { <div class="card">{{ r.summary }}</div> } @else { <p class="muted">Pas de synthèse IA.</p> }
+      <div class="card">{{ r.summary.text }}@if (r.summary.priorities?.length) { <p><strong>Priorités :</strong></p><ol>@for (p of r.summary.priorities; track $index) { <li>{{ p }}</li> }</ol> }</div>
       <div class="row-flex">
         @for (s of sevs; track s) { <span [class]="sev(s)" style="font-size: 1rem; padding: .2rem .8rem">{{ s }} : {{ r.counts[s] ?? 0 }}</span> }
       </div>
@@ -31,8 +31,8 @@ import { STATUSES } from './quality-tab';
           <tr>
             <td><button type="button" class="small secondary" (click)="toggle(f.id)" [attr.aria-expanded]="open().has(f.id)" aria-label="Détails">{{ open().has(f.id) ? '▾' : '▸' }}</button></td>
             <td><span [class]="sev(f.severity)">{{ f.severity }}</span></td>
-            <td><strong>{{ f.rule ?? f.ruleId ?? f.category }}</strong><br />{{ f.title ?? f.message }}</td>
-            <td><app-src-link [analysisId]="analysisId()" [path]="f.filePath ?? f.file" [line]="f.line" /></td>
+            <td><strong>{{ f.rule }}</strong><br />{{ f.title }}</td>
+            <td><app-src-link [analysisId]="analysisId()" [path]="f.filePath" [line]="f.startLine" /></td>
             <td><span class="badge fact">Détection déterministe</span>
               @if (verdict(f); as v) { <br /><span class="badge ai">{{ v }}</span> }</td>
             <td>{{ statusLabel(f.status) }}</td>
@@ -40,9 +40,9 @@ import { STATUSES } from './quality-tab';
           @if (open().has(f.id)) {
             <tr><td></td><td colspan="5">
               @if (f.evidence) { <p><strong>Preuve (secrets masqués) :</strong></p><pre>{{ f.evidence }}</pre> }
-              @if (f.explanation) { <p><span class="badge ai">IA</span> <strong>Explication :</strong> {{ f.explanation }}</p> }
-              @if (f.exploitScenario ?? f.scenario) { <p><span class="badge ai">IA</span> <strong>Scénario d'exploitation :</strong> {{ f.exploitScenario ?? f.scenario }}</p> }
-              @if (f.fix ?? f.remediation) { <p><span class="badge ai">IA</span> <strong>Correction :</strong> {{ f.fix ?? f.remediation }}</p> }
+              @if (f.aiExplanation) { <p><span class="badge ai">IA</span> <strong>Explication :</strong> {{ f.aiExplanation }}</p> }
+              @if (f.aiExploit) { <p><span class="badge ai">IA</span> <strong>Scénario d'exploitation :</strong> {{ f.aiExploit }}</p> }
+              @if (f.aiFix) { <p><span class="badge ai">IA</span> <strong>Correction :</strong> {{ f.aiFix }}</p> }
               @if (endpoints(f).length) { <p><strong>Endpoints exposés :</strong></p><ul>@for (e of endpoints(f); track $index) { <li><code>{{ e }}</code></li> }</ul> }
               <div class="row-flex">
                 <label>Statut <select [ngModel]="draft(f).status" (ngModelChange)="setDraft(f, { status: $event })">@for (s of statuses; track s[0]) { <option [value]="s[0]">{{ s[1] }}</option> }</select></label>
@@ -59,14 +59,14 @@ import { STATUSES } from './quality-tab';
       <h2>Dépendances vulnérables ({{ r.vulnerabilities.length }})</h2>
       @if (r.vulnerabilityCheck && !r.vulnerabilityCheck.checked) {
         <div class="notice" role="alert">Vérification OSV non effectuée@if (r.vulnerabilityCheck.error) { : {{ r.vulnerabilityCheck.error }} }</div>
-      } @else if (r.vulnerabilityCheck?.checkedAt) { <p class="muted">Vérifié via OSV.dev le {{ r.vulnerabilityCheck?.checkedAt }}</p> }
+      } @else if (r.vulnerabilityCheck.checkedAt) { <p class="muted">Vérifié via OSV.dev le {{ r.vulnerabilityCheck?.checkedAt }}</p> }
       <div class="table-wrap"><table>
-        <thead><tr><th>Dépendance</th><th>CVE</th><th>Sévérité</th><th>Version corrigée</th><th>Source</th><th>Date</th></tr></thead>
+        <thead><tr><th>Dépendance</th><th>CVE</th><th>Sévérité</th><th>Version corrigée</th><th>Source</th><th>Vérifié le</th></tr></thead>
         <tbody>
           @for (v of r.vulnerabilities; track $index) {
-            <tr><td>{{ v.name }} {{ v.version }}</td><td>{{ v.cve ?? v.id }}</td><td><span [class]="sev(v.severity)">{{ v.severity ?? '?' }}</span></td>
-              <td>{{ v.fixedVersion ?? v.fixed ?? '—' }}</td>
-              <td>@if (v.url ?? v.sourceUrl; as u) { <a [href]="u" target="_blank" rel="noopener">OSV</a> }</td><td>{{ v.publishedAt ?? '—' }}</td></tr>
+            <tr><td>{{ v.name }} {{ v.version }}</td><td>{{ v.vulnId }} @if (v.aliases.length) { <span class="muted">({{ v.aliases.join(', ') }})</span> }</td><td><span [class]="sev(v.severity)">{{ v.severity }}</span></td>
+              <td>{{ v.fixedVersion ?? '—' }}</td>
+              <td>@if (v.sourceUrl; as u) { <a [href]="u" target="_blank" rel="noopener">OSV</a> }</td><td>{{ v.checkedAt ?? '—' }}</td></tr>
           } @empty { <tr><td colspan="6" class="muted">Aucune dépendance vulnérable connue.</td></tr> }
         </tbody>
       </table></div>
@@ -80,7 +80,7 @@ export class SecurityTab {
   readonly r = signal<SecurityReport | null>(null);
   readonly open = signal(new Set<number>());
   readonly saved = signal(new Set<number>());
-  private drafts = signal<Record<number, { status: string; comment: string }>>({});
+  private drafts = signal<Record<number, { status: FindingStatus; comment: string }>>({});
   readonly sevs = SEVERITIES;
   readonly statuses = STATUSES;
   sev = sevClass;
@@ -93,14 +93,9 @@ export class SecurityTab {
   }
   mdUrl() { return this.api.securityMdUrl(this.analysisId()); }
   toggle(id: number) { this.open.update((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); }
-  statusLabel(s?: string | null) { return STATUSES.find((x) => x[0] === (s ?? 'OPEN'))?.[1] ?? s ?? 'Ouvert'; }
+  statusLabel(s: FindingStatus) { return STATUSES.find((x) => x[0] === s)?.[1] ?? s; }
   verdict(f: Finding): string | null {
-    const v = String(f.aiVerdict ?? f.verdict ?? '').toUpperCase();
-    if (!v && !f.aiQualified) return null;
-    if (v.includes('FALSE')) return 'Faux positif probable';
-    if (v.includes('TRUE')) return 'Vrai positif probable';
-    if (v) return 'À vérifier';
-    return f.aiQualified ? 'À vérifier' : null;
+    return f.aiVerdict === 'TRUE_POSITIVE' ? 'Vrai positif probable' : f.aiVerdict === 'FALSE_POSITIVE' ? 'Faux positif probable' : f.aiVerdict === 'TO_CHECK' ? 'À vérifier' : null;
   }
   endpoints(f: Finding): string[] {
     let x: unknown = f.extra;
@@ -109,12 +104,12 @@ export class SecurityTab {
     const list = Array.isArray(x) ? x : (x as { endpoints?: unknown[] }).endpoints ?? [];
     return list.map((e) => (typeof e === 'string' ? e : JSON.stringify(e)));
   }
-  draft(f: Finding) { return this.drafts()[f.id] ?? { status: f.status ?? 'OPEN', comment: f.statusComment ?? '' }; }
-  setDraft(f: Finding, p: Partial<{ status: string; comment: string }>) { this.drafts.update((d) => ({ ...d, [f.id]: { ...this.draft(f), ...p } })); }
+  draft(f: Finding) { return this.drafts()[f.id] ?? { status: f.status, comment: f.statusComment ?? '' }; }
+  setDraft(f: Finding, p: Partial<{ status: FindingStatus; comment: string }>) { this.drafts.update((d) => ({ ...d, [f.id]: { ...this.draft(f), ...p } })); }
   save(f: Finding) {
     const d = this.draft(f);
     this.api.patchFinding(f.id, d.status, d.comment).subscribe((res) => {
-      f.status = res.status; f.statusComment = res.statusComment;
+      f.status = res.status as FindingStatus; f.statusComment = res.statusComment;
       this.saved.update((s) => new Set(s).add(f.id));
       setTimeout(() => this.saved.update((s) => { const n = new Set(s); n.delete(f.id); return n; }), 2000);
     });

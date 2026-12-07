@@ -44,7 +44,7 @@ export class ApiService {
   architecture(id: number) { return this.http.get<M.Architecture>(`${this.a(id)}/architecture`, silent()); }
   quality(id: number) { return this.http.get<M.Quality>(`${this.a(id)}/quality`); }
   refactoring(findingId: number): Observable<M.Refactoring> { return this.http.post<M.Refactoring>(`/api/findings/${findingId}/refactoring`, null, silent()); }
-  patchFinding(findingId: number, status: string, comment: string) {
+  patchFinding(findingId: number, status: M.FindingStatus, comment: string) {
     return this.http.patch<{ id: number; status: string; statusComment: string | null }>(`/api/findings/${findingId}`, { status, comment });
   }
   security(id: number) { return this.http.get<M.SecurityReport>(`${this.a(id)}/security/report`); }
