@@ -1,0 +1,354 @@
+package com.neosoft.poc.llm;
+
+import java.lang.reflect.RecordComponent;
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+import com.neosoft.poc.common.SecretMasker;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Client unique du modèle (endpoint compatible OpenAI). Tout appel au modèle passe par ici :
+ * contrôle du budget de tokens, reprises, validation JSON et journalisation dans llm_calls.
+ */
+@Service
+public class LlmClient {
+
+	private static final Logger log = LoggerFactory.getLogger(LlmClient.class);
+	private static final int MAX_RETRIES = 3;
+	private static final long MAX_RETRY_AFTER_MS = 60_000;
+	private static final Pattern FENCE = Pattern.compile("```(?:json)?\\s*(.*?)```",
+			Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+
+	private record Reply(String content, int promptTokens, int completionTokens, long durationMs) {
+	}
+
+	private record Parsed<T>(T value, String error) {
+	}
+
+	private final RestClient http;
+	private final JsonMapper mapper;
+	private final Validator validator;
+	private final TokenBudget budget;
+	private final LlmCallLog callLog;
+	private final String baseUrl;
+	private final String apiKey;
+	private final String model;
+	private final String embeddingsModel;
+	private final boolean jsonMode;
+	private final long retryBaseMs;
+
+	@Autowired
+	public LlmClient(RestClient.Builder builder, JsonMapper mapper, Validator validator, TokenBudget budget,
+			LlmCallLog callLog, @Value("${LLM_BASE_URL:}") String baseUrl, @Value("${LLM_API_KEY:}") String apiKey,
+			@Value("${LLM_MODEL:}") String model, @Value("${EMBEDDINGS_MODEL:}") String embeddingsModel,
+			@Value("${LLM_JSON_MODE:true}") boolean jsonMode, @Value("${LLM_TIMEOUT_SECONDS:60}") int timeoutSeconds,
+			@Value("${LLM_RETRY_BASE_MS:1000}") long retryBaseMs) {
+		this(builder, mapper, validator, budget, callLog, baseUrl, apiKey, model, embeddingsModel, jsonMode,
+				timeoutSeconds, retryBaseMs, true);
+	}
+
+	/** applyTimeout=false : conserve la fabrique de requêtes du builder (tests avec MockRestServiceServer). */
+	LlmClient(RestClient.Builder builder, JsonMapper mapper, Validator validator, TokenBudget budget,
+			LlmCallLog callLog, String baseUrl, String apiKey, String model, String embeddingsModel,
+			boolean jsonMode, int timeoutSeconds, long retryBaseMs, boolean applyTimeout) {
+		if (applyTimeout) {
+			JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
+					HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(timeoutSeconds)).build());
+			factory.setReadTimeout(Duration.ofSeconds(timeoutSeconds));
+			builder.requestFactory(factory);
+		}
+		this.http = builder.build();
+		this.mapper = mapper.rebuild().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+		this.validator = validator;
+		this.budget = budget;
+		this.callLog = callLog;
+		this.baseUrl = baseUrl == null ? "" : baseUrl.trim().replaceAll("/+$", "");
+		this.apiKey = apiKey == null ? "" : apiKey.trim();
+		this.model = model == null ? "" : model.trim();
+		this.embeddingsModel = embeddingsModel == null ? "" : embeddingsModel.trim();
+		this.jsonMode = jsonMode;
+		this.retryBaseMs = retryBaseMs;
+	}
+
+	public boolean isConfigured() {
+		return !baseUrl.isEmpty() && !model.isEmpty();
+	}
+
+	public String model() {
+		return model;
+	}
+
+	public int contextTokens() {
+		return budget.contextTokens();
+	}
+
+	public boolean embeddingsAvailable() {
+		return !baseUrl.isEmpty() && !embeddingsModel.isEmpty();
+	}
+
+	public String chat(List<ChatMessage> messages, LlmCallContext ctx) {
+		requireConfigured();
+		Reply reply = complete(messages, false, ctx);
+		record(ctx, messages, reply, "OK", null);
+		return reply.content();
+	}
+
+	public <T> T chatJson(List<ChatMessage> messages, Class<T> type, LlmCallContext ctx) {
+		requireConfigured();
+		List<ChatMessage> sent = withSchemaInstruction(messages, type);
+		Reply reply = complete(sent, jsonMode, ctx);
+		Parsed<T> parsed = parse(reply.content(), type);
+		if (parsed.error() == null) {
+			record(ctx, sent, reply, "OK", null);
+			return parsed.value();
+		}
+		record(ctx, sent, reply, "INVALID_RETRY", parsed.error());
+		List<ChatMessage> retry = new ArrayList<>(sent);
+		retry.add(ChatMessage.assistant(reply.content()));
+		retry.add(ChatMessage.user("Ta réponse précédente est invalide : " + parsed.error()
+				+ ". Réponds à nouveau uniquement avec un objet JSON valide conforme au schéma."));
+		Reply second = complete(retry, jsonMode, ctx);
+		Parsed<T> parsed2 = parse(second.content(), type);
+		if (parsed2.error() == null) {
+			record(ctx, retry, second, "OK", null);
+			return parsed2.value();
+		}
+		record(ctx, retry, second, "INVALID", parsed2.error());
+		throw new LlmException("Réponse du modèle invalide : " + parsed2.error());
+	}
+
+	public float[] embed(String text, LlmCallContext ctx) {
+		if (!embeddingsAvailable()) {
+			throw new LlmException("Embeddings non configurés : renseigner LLM_BASE_URL et EMBEDDINGS_MODEL dans .env");
+		}
+		String excerpt = excerpt(List.of(ChatMessage.user(text)));
+		Map<String, Object> body = Map.of("model", embeddingsModel, "input", text);
+		JsonNode json = post("/embeddings", body, embeddingsModel, ctx, excerpt, -1);
+		JsonNode vector = json.path("data").path(0).path("embedding");
+		if (!vector.isArray() || vector.isEmpty()) {
+			throw new LlmException("Réponse d'embeddings illisible");
+		}
+		float[] result = new float[vector.size()];
+		for (int i = 0; i < result.length; i++) {
+			result[i] = (float) vector.get(i).asDouble();
+		}
+		return result;
+	}
+
+	// ---------------------------------------------------------------- interne
+
+	private void requireConfigured() {
+		if (!isConfigured()) {
+			throw new LlmException("IA non configurée : renseigner LLM_BASE_URL et LLM_MODEL dans .env");
+		}
+	}
+
+	/** Contrôle du budget, envoi (avec reprises), lecture de la réponse. Journalise seulement les échecs. */
+	private Reply complete(List<ChatMessage> messages, boolean json, LlmCallContext ctx) {
+		String excerpt = excerpt(messages);
+		int estimated = TokenBudget.estimate(messages);
+		if (estimated > budget.inputBudget()) {
+			String msg = "Budget de tokens dépassé : " + estimated + " estimés pour " + budget.inputBudget()
+					+ " autorisés";
+			callLog.insert(ctx.analysisId(), ctx.purpose(), model, estimated, null, 0, "BUDGET_EXCEEDED", msg,
+					excerpt);
+			throw new TokenBudgetExceededException(msg);
+		}
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("model", model);
+		body.put("messages", messages.stream().map(m -> Map.of("role", m.role(), "content", m.content())).toList());
+		body.put("temperature", 0.1);
+		if (json) {
+			body.put("response_format", Map.of("type", "json_object"));
+		}
+		long start = System.currentTimeMillis();
+		JsonNode root = post("/chat/completions", body, model, ctx, excerpt, estimated);
+		long duration = System.currentTimeMillis() - start;
+		JsonNode contentNode = root.path("choices").path(0).path("message").path("content");
+		if (!contentNode.isString()) {
+			callLog.insert(ctx.analysisId(), ctx.purpose(), model, estimated, null, duration, "ERROR",
+					"Réponse du modèle illisible", excerpt);
+			throw new LlmException("Réponse du modèle illisible");
+		}
+		String content = contentNode.asString();
+		JsonNode usage = root.path("usage");
+		int promptTokens = usage.path("prompt_tokens").asInt(estimated);
+		int completionTokens = usage.path("completion_tokens").asInt(TokenBudget.estimate(content));
+		return new Reply(content, promptTokens, completionTokens, duration);
+	}
+
+	/** POST avec 3 reprises (réseau, 5xx, 429). En cas d'échec final : ligne ERROR + LlmException. */
+	private JsonNode post(String path, Object body, String modelName, LlmCallContext ctx, String excerpt,
+			int estimatedTokens) {
+		String payload = mapper.writeValueAsString(body);
+		long start = System.currentTimeMillis();
+		String lastError = "erreur inconnue";
+		boolean quota = false;
+		for (int attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+			long waitMs = retryBaseMs << attempt;
+			try {
+				RestClient.RequestBodySpec req = http.post().uri(baseUrl + path).contentType(MediaType.APPLICATION_JSON)
+						.accept(MediaType.APPLICATION_JSON);
+				if (!apiKey.isEmpty()) {
+					req = req.header("Authorization", "Bearer " + apiKey);
+				}
+				String response = req.body(payload).retrieve().body(String.class);
+				return mapper.readTree(response);
+			}
+			catch (RestClientResponseException e) {
+				int status = e.getStatusCode().value();
+				boolean retriable = status == 429 || status >= 500;
+				if (!retriable) {
+					fail(ctx, modelName, estimatedTokens, start, excerpt, "HTTP " + status);
+					throw new LlmException("Appel au modèle refusé (HTTP " + status + ")");
+				}
+				quota = status == 429;
+				lastError = "HTTP " + status;
+				String retryAfter = e.getResponseHeaders() == null ? null
+						: e.getResponseHeaders().getFirst("Retry-After");
+				waitMs = retryAfterMs(retryAfter, waitMs);
+			}
+			catch (ResourceAccessException e) {
+				quota = false;
+				lastError = "erreur réseau : " + e.getClass().getSimpleName();
+			}
+			catch (JacksonException e) {
+				fail(ctx, modelName, estimatedTokens, start, excerpt, "réponse non JSON");
+				throw new LlmException("Réponse du modèle illisible");
+			}
+			if (attempt < MAX_RETRIES) {
+				log.warn("Appel au modèle en échec ({}), reprise {}/{}", lastError, attempt + 1, MAX_RETRIES);
+				sleep(waitMs);
+			}
+		}
+		fail(ctx, modelName, estimatedTokens, start, excerpt, lastError);
+		throw new LlmException(quota ? "Quota du modèle atteint (HTTP 429), réessayer plus tard"
+				: "Le modèle est injoignable après " + MAX_RETRIES + " reprises (" + lastError + ")");
+	}
+
+	private void fail(LlmCallContext ctx, String modelName, int estimatedTokens, long start, String excerpt,
+			String error) {
+		callLog.insert(ctx.analysisId(), ctx.purpose(), modelName, estimatedTokens < 0 ? null : estimatedTokens,
+				null, System.currentTimeMillis() - start, "ERROR", error, excerpt);
+	}
+
+	private static long retryAfterMs(String header, long fallback) {
+		if (header == null) {
+			return fallback;
+		}
+		try {
+			return Math.min(MAX_RETRY_AFTER_MS, Math.max(0, Long.parseLong(header.trim()) * 1000));
+		}
+		catch (NumberFormatException e) {
+			return fallback;
+		}
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new LlmException("Appel au modèle interrompu");
+		}
+	}
+
+	private void record(LlmCallContext ctx, List<ChatMessage> sent, Reply reply, String status, String error) {
+		callLog.insert(ctx.analysisId(), ctx.purpose(), model, reply.promptTokens(), reply.completionTokens(),
+				reply.durationMs(), status, error, excerpt(sent));
+	}
+
+	/** 2000 premiers caractères du prompt, secrets masqués. */
+	private static String excerpt(List<ChatMessage> messages) {
+		String prompt = messages.stream().map(m -> m.role() + " : " + m.content())
+				.collect(Collectors.joining("\n"));
+		String masked = SecretMasker.maskInText(prompt);
+		return masked.length() <= 2000 ? masked : masked.substring(0, 2000);
+	}
+
+	private <T> List<ChatMessage> withSchemaInstruction(List<ChatMessage> messages, Class<T> type) {
+		String instruction = "Réponds uniquement avec un objet JSON valide conforme à ce schéma : "
+				+ describe(type);
+		List<ChatMessage> result = new ArrayList<>(messages);
+		if (!result.isEmpty() && "system".equals(result.get(0).role())) {
+			result.set(0, ChatMessage.system(result.get(0).content() + "\n\n" + instruction));
+		}
+		else {
+			result.add(0, ChatMessage.system(instruction));
+		}
+		return result;
+	}
+
+	private static String describe(Class<?> type) {
+		Map<String, String> fields = new LinkedHashMap<>();
+		if (type.isRecord()) {
+			for (RecordComponent c : type.getRecordComponents()) {
+				fields.put(c.getName(), simple(c.getGenericType().getTypeName()));
+			}
+		}
+		else {
+			for (var f : type.getDeclaredFields()) {
+				if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
+					fields.put(f.getName(), simple(f.getGenericType().getTypeName()));
+				}
+			}
+		}
+		return fields.entrySet().stream().map(e -> "\"" + e.getKey() + "\": " + e.getValue())
+				.collect(Collectors.joining(", ", "{", "}"));
+	}
+
+	private static String simple(String typeName) {
+		return typeName.replaceAll("[\\w$]+\\.", "");
+	}
+
+	private <T> Parsed<T> parse(String content, Class<T> type) {
+		String text = content.trim();
+		Matcher m = FENCE.matcher(text);
+		if (m.find()) {
+			text = m.group(1).trim();
+		}
+		T value;
+		try {
+			value = mapper.readValue(text, type);
+		}
+		catch (JacksonException e) {
+			String msg = e.getOriginalMessage();
+			return new Parsed<>(null, "JSON illisible : " + (msg.length() > 300 ? msg.substring(0, 300) : msg));
+		}
+		if (value == null) {
+			return new Parsed<>(null, "JSON vide");
+		}
+		Set<ConstraintViolation<T>> violations = validator.validate(value);
+		if (!violations.isEmpty()) {
+			String msg = violations.stream().map(v -> v.getPropertyPath() + " " + v.getMessage()).sorted()
+					.collect(Collectors.joining(" ; "));
+			return new Parsed<>(null, msg);
+		}
+		return new Parsed<>(value, null);
+	}
+}
