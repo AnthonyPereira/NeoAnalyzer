@@ -118,7 +118,8 @@ class InventoryDbTest {
     void domainStepStoresProfileAndMasksSecrets() throws Exception {
         inventoryStep.run(ctx());
         when(llm.isConfigured()).thenReturn(true);
-        RepoProfile profile = new RepoProfile("Application bancaire.", "Banque", List.of("Comptes"), "HIGH", List.of("README.md"));
+        RepoProfile profile = new RepoProfile("Application bancaire.", "Application bancaire pour les clients particuliers.",
+                "Banque", List.of("Comptes"), "HIGH", List.of("README.md"));
         when(llm.chatJson(any(), eq(RepoProfile.class), any(LlmCallContext.class))).thenReturn(profile);
 
         domainStep.run(ctx());
@@ -131,7 +132,18 @@ class InventoryDbTest {
         assertFalse(prompt.contains("SuperSecretValue123"));
         assertTrue(prompt.contains("src/main/java/"));
         assertTrue(prompt.contains("Spring Boot"));
+        assertTrue(captor.getValue().get(0).content().contains("detailedSummary"));
+        assertTrue(captor.getValue().get(0).content().contains("indéterminé"));
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM ai_results WHERE analysis_id = ? AND kind = 'REPO_PROFILE'", Integer.class, analysisId));
+        assertEquals("Application bancaire pour les clients particuliers.", queries.profile(analysisId).get("detailedSummary"));
+    }
+
+    @Test
+    void detailedSummaryIsRequiredAndBounded() {
+        jakarta.validation.Validator v = jakarta.validation.Validation.buildDefaultValidatorFactory().getValidator();
+        assertFalse(v.validate(new RepoProfile("s", null, "d", List.of(), "LOW", List.of())).isEmpty());
+        assertFalse(v.validate(new RepoProfile("s", "x".repeat(2001), "d", List.of(), "LOW", List.of())).isEmpty());
+        assertTrue(v.validate(new RepoProfile("s", "indéterminé", "d", List.of(), "LOW", List.of())).isEmpty());
     }
 
     @Test
@@ -161,6 +173,7 @@ class InventoryDbTest {
            .andExpect(jsonPath("$.dependencies[0].direct").value(true))
            .andExpect(jsonPath("$.profile.aiGenerated").value(true))
            .andExpect(jsonPath("$.profile.domain").value("Banque"))
+           .andExpect(jsonPath("$.profile.hasArchitectureSummary").value(false))
            .andExpect(jsonPath("$.eol[0].status").value("EOL"));
 
         mvc.perform(get("/api/analyses/{id}/inventory", 99999999)).andExpect(status().isNotFound());
@@ -169,6 +182,7 @@ class InventoryDbTest {
         Map<String, Object> entry = queries.catalog().stream().filter(m -> repoName.equals(m.get("name"))).findFirst().orElseThrow();
         assertEquals(3016, entry.get("riskScore"));   // 10*301 + 5 + 1 (faux positif et QUALITY exclus)
         assertEquals("Banque", entry.get("domain"));
+        assertEquals("s", entry.get("summary"));   // ancienne fiche sans résumé détaillé : repli sur le résumé court
         assertEquals(1, ((Number) entry.get("fileCount")).intValue());
         assertEquals(analysisId, ((Number) entry.get("analysisId")).longValue());
 

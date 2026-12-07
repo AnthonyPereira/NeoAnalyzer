@@ -112,12 +112,17 @@ public class InventoryQueries {
             RepoProfile p = mapper.readValue(rows.get(0), RepoProfile.class);
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("summary", p.summary());
+            m.put("detailedSummary", p.detailedSummary()); // null pour les analyses antérieures à E2-10
             m.put("domain", p.domain());
             m.put("keyFeatures", p.keyFeatures());
             m.put("confidence", p.confidence());
             m.put("evidence", p.evidence());
             m.put("aiGenerated", true);
             m.put("note", "Déduit par l'IA");
+            m.put("commitSha", jdbc.queryForObject("SELECT commit_sha FROM analyses WHERE id = ?", String.class, analysisId));
+            m.put("hasArchitectureSummary", jdbc.queryForObject(
+                    "SELECT count(*) FROM ai_results WHERE analysis_id = ? AND kind = 'ARCHITECTURE_SUMMARY'",
+                    Integer.class, analysisId) > 0);
             return m;
         } catch (Exception e) {
             return null;
@@ -178,7 +183,10 @@ public class InventoryQueries {
             m.put("analysisId", aid == null ? null : aid.longValue());
             m.put("name", r.get("name"));
             m.put("private", ((Number) r.get("private")).intValue() == 1);
-            m.put("domain", aid == null ? null : domainOf(aid.longValue()));
+            Map<String, Object> profile = aid == null ? null : profile(aid.longValue());
+            m.put("domain", profile == null ? null : profile.get("domain"));
+            m.put("summary", profile == null ? null
+                    : profile.get("detailedSummary") != null ? profile.get("detailedSummary") : profile.get("summary"));
             m.put("stack", aid == null ? null : jdbc.query("""
                     SELECT kind, name, version FROM repo_stack WHERE analysis_id = ? AND kind <> 'CICD' ORDER BY id""",
                     (rs, i) -> {

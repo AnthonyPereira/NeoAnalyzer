@@ -29,7 +29,8 @@ type SortKey = 'name' | 'domain' | 'fileCount' | 'pushedAt' | 'riskScore';
         <tbody>
           @for (r of rows(); track r.repoId) {
             <tr>
-              <td>@if (r.analysisId) { <a [routerLink]="['/analyses', r.analysisId]">{{ r.name }}</a> } @else { {{ r.name }} <span class="muted">(non analysé)</span> } @if (r.private) { <span class="badge">privé</span> }</td>
+              <td>@if (r.analysisId) { <a [routerLink]="['/analyses', r.analysisId]">{{ r.name }}</a> } @else { {{ r.name }} <span class="muted">(non analysé)</span> } @if (r.private) { <span class="badge">privé</span> }
+                @if (r.summary) { <div class="preview muted" [title]="r.summary"><span class="badge ai">IA</span> {{ preview(r.summary) }}</div> }</td>
               <td>{{ r.domain ?? '—' }}</td>
               <td>@for (s of r.stack ?? []; track $index) { <span class="badge">{{ s.name }}@if (s.version) { {{ s.version }} }</span> }</td>
               <td>{{ r.fileCount ?? '—' }}</td><td>{{ r.pushedAt ? (r.pushedAt.slice(0, 10)) : '—' }}</td>
@@ -40,6 +41,7 @@ type SortKey = 'name' | 'domain' | 'fileCount' | 'pushedAt' | 'riskScore';
       </table></div>
     </div>
   `,
+  styles: [`.preview { font-size: .85rem; max-width: 42rem; margin-top: .2rem; }`],
 })
 export class CatalogPage {
   readonly all = signal<CatalogRow[]>([]);
@@ -53,7 +55,7 @@ export class CatalogPage {
     const t = this.text().toLowerCase(); const { key, dir } = this.sort();
     return this.all()
       .filter((r) => (!this.domain() || r.domain === this.domain()) && (!this.stack() || (r.stack ?? []).some((s) => s.name === this.stack()))
-        && (!t || (r.name + ' ' + (r.domain ?? '') + ' ' + (r.stack ?? []).map((s) => s.name).join(' ')).toLowerCase().includes(t)))
+        && (!t || (r.name + ' ' + (r.domain ?? '') + ' ' + (r.summary ?? '') + ' ' + (r.stack ?? []).map((s) => s.name).join(' ')).toLowerCase().includes(t)))
       .sort((a, b) => {
         const x = a[key] ?? (typeof b[key] === 'number' ? -1 : ''); const y = b[key] ?? (typeof a[key] === 'number' ? -1 : '');
         return (x < y ? -1 : x > y ? 1 : 0) * dir;
@@ -62,5 +64,6 @@ export class CatalogPage {
   constructor() { inject(ApiService).catalog().subscribe({ next: (c) => this.all.set(c), error: () => undefined }); }
   sortBy(key: SortKey) { this.sort.update((s) => ({ key, dir: s.key === key ? (-s.dir as 1 | -1) : 1 })); }
   arrow(k: SortKey) { const s = this.sort(); return s.key === k ? (s.dir === 1 ? '▲' : '▼') : ''; }
+  preview(s: string) { return s === 'indéterminé' ? 'Résumé indéterminé' : s.length > 160 ? s.slice(0, 157).trimEnd() + '…' : s; }
   riskClass(n: number) { return 'sev ' + (n >= 50 ? 'sev-critical' : n >= 20 ? 'sev-high' : n > 0 ? 'sev-medium' : 'sev-low'); }
 }

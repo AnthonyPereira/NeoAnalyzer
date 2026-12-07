@@ -11,7 +11,7 @@ Backend Spring Boot 4.2 (Java 21, SQLite, JavaParser, JGit), front Angular 22 av
 
 | Idée | Contenu |
 |---|---|
-| 003 Patrimoine | Liste des dépôts, inventaire (langages, frameworks, build, CI/CD, dépendances, fin de vie), domaine métier (IA), catalogue, carte, tableau de bord |
+| 003 Patrimoine | Liste des dépôts, inventaire (langages, frameworks, build, CI/CD, dépendances, fin de vie), domaine métier et résumé détaillé de chaque application (IA), catalogue, carte, tableau de bord |
 | 001 Architecture Java | Parsing (types, membres, appels, endpoints), métriques, cycles, duplication ; diagrammes de classes, de packages et de séquence (Mermaid) ; résumé d'architecture et classes importantes (IA) ; problèmes de conception avec diff de refactorisation proposé (jamais appliqué) |
 | 005 Sécurité | Scan déterministe (secrets, injections, Spring Security, crypto, CORS, logs sensibles), dépendances vulnérables via OSV.dev (nom et version uniquement), qualification IA des alertes, rapport JSON et Markdown, suivi du statut des constats. Bandeau : « Pré-audit assisté par IA — ne remplace pas un audit de sécurité professionnel. » |
 | Chat | Questions sur le code et le patrimoine, réponses sourcées (fait / déduction / non trouvé) ; les questions sur le patrimoine s'appuient sur l'inventaire |

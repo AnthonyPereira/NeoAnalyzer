@@ -306,6 +306,10 @@ public class ChatIndexStep implements AnalysisStep {
                 JsonNode n = mapper.readTree(prof.get(0));
                 sb.append("Domaine (déduit par l'IA) : ").append(n.path("domain").asString("")).append('\n');
                 sb.append("Résumé (déduit par l'IA) : ").append(n.path("summary").asString("")).append('\n');
+                String detailed = n.path("detailedSummary").asString("");
+                if (!detailed.isBlank() && !detailed.equals("indéterminé")) {
+                    sb.append("Résumé détaillé (déduit par l'IA) : ").append(detailed).append('\n');
+                }
                 List<String> kf = new ArrayList<>();
                 n.path("keyFeatures").forEach(k -> kf.add(k.asString("")));
                 if (!kf.isEmpty()) {

@@ -243,8 +243,8 @@ Ingestion (T2) :
 - `GET /api/analyses/{id}/file?path=...` → `{path, language, content}` (secrets masqués avec `SecretMasker.maskInText`, refus si chemin hors du dépôt)
 
 Inventaire (T4) :
-- `GET /api/analyses/{id}/inventory` → `{stack:[...], dependencies:[...], cicd:[...], profile:{summary,domain,keyFeatures,confidence,evidence,aiGenerated}|null, eol:[...]}`
-- `GET /api/inventory/catalog` → `[{repoId, analysisId, name, private, domain, stack:[...], fileCount, pushedAt, riskScore}]`
+- `GET /api/analyses/{id}/inventory` → `{stack:[...], dependencies:[...], cicd:[...], profile:{summary,detailedSummary,domain,keyFeatures,confidence,evidence,aiGenerated,note,commitSha,hasArchitectureSummary}|null, eol:[...]}`
+- `GET /api/inventory/catalog` → `[{repoId, analysisId, name, private, domain, summary, stack:[...], fileCount, pushedAt, riskScore}]`
 - `GET /api/inventory/map` → `{nodes:[{id, type:"APP"|"TECH", label, domain, analysisId}], edges:[{from,to}]}`
 - `GET /api/dashboard` → `{repoCount, analyzedCount, languages:{}, frameworks:{}, vulnerableDependencies, criticalFindings, byDomain:{}, byStack:{}, topRisks:[{analysisId, repoName, riskScore, critical, high}]}`
 
