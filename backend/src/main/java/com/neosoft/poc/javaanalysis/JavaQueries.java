@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -123,6 +124,15 @@ public class JavaQueries {
                     rs.getInt(6), rs.getInt(7) == 1);
             byCaller.computeIfAbsent(c.fromFqn() + "#" + c.fromMethod(), k -> new ArrayList<>()).add(c);
         }, analysisId);
+        // implémentations : interface -> classes qui l'implémentent, classe -> sous-classes
+        Set<String> classes = new HashSet<>(jdbc.queryForList(
+                "SELECT fqn FROM java_types WHERE analysis_id = ? AND kind = 'CLASS'", String.class, analysisId));
+        Map<String, Set<String>> implsOf = new HashMap<>();
+        jdbc.query("SELECT from_fqn, to_fqn FROM java_deps WHERE analysis_id = ? AND kind IN ('IMPLEMENTS','EXTENDS')", rs -> {
+            if (classes.contains(rs.getString(1))) {
+                implsOf.computeIfAbsent(rs.getString(2), k -> new java.util.TreeSet<>()).add(rs.getString(1));
+            }
+        }, analysisId);
         List<CallRow> result = new ArrayList<>();
         Set<String> visited = new HashSet<>();
         Deque<Object[]> queue = new ArrayDeque<>();
@@ -138,10 +148,21 @@ public class JavaQueries {
             }
             for (CallRow c : byCaller.getOrDefault(key, List.of())) {
                 result.add(c);
-                if (c.toFqn() != null) {
-                    String next = c.toFqn() + "#" + c.toMethod();
-                    if (visited.add(next)) {
-                        queue.add(new Object[] {next, depth + 1});
+                if (c.toFqn() == null) {
+                    continue;
+                }
+                String next = c.toFqn() + "#" + c.toMethod();
+                if (visited.add(next)) {
+                    queue.add(new Object[] {next, depth + 1});
+                }
+                // interface (ou classe abstraite) sans corps connu : passage à l'unique implémentation
+                Set<String> impls = implsOf.getOrDefault(c.toFqn(), Set.of());
+                if (!byCaller.containsKey(next) && impls.size() == 1) {
+                    String impl = impls.iterator().next();
+                    String implKey = impl + "#" + c.toMethod();
+                    if (visited.add(implKey)) {
+                        result.add(new CallRow(c.toFqn(), c.toMethod(), impl, c.toMethod(), c.filePath(), c.line(), false));
+                        queue.add(new Object[] {implKey, depth + 1});
                     }
                 }
             }

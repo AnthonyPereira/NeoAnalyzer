@@ -34,3 +34,5 @@ CREATE INDEX IF NOT EXISTS idx_java_members_type ON java_members(type_id);
 CREATE INDEX IF NOT EXISTS idx_java_deps_an ON java_deps(analysis_id);
 CREATE INDEX IF NOT EXISTS idx_java_calls_an ON java_calls(analysis_id);
 CREATE INDEX IF NOT EXISTS idx_endpoints_an ON endpoints(analysis_id);
+CREATE INDEX IF NOT EXISTS idx_java_members_an ON java_members(analysis_id);
+CREATE INDEX IF NOT EXISTS idx_java_calls_caller ON java_calls(analysis_id, caller_fqn, caller_method);

@@ -124,8 +124,8 @@ class JavaApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mermaid", startsWith("classDiagram")))
                 .andExpect(jsonPath("$.mermaid", containsString("<<entity>>")))
-                .andExpect(jsonPath("$.mermaid", containsString("com_acme_shop_model_BaseEntity <|-- com_acme_shop_model_Order")))
-                .andExpect(jsonPath("$.mermaid", containsString("com_acme_shop_model_Auditable <|.. com_acme_shop_model_Order")))
+                .andExpect(jsonPath("$.mermaid", containsString("c_com_acme_shop_model_BaseEntity <|-- c_com_acme_shop_model_Order")))
+                .andExpect(jsonPath("$.mermaid", containsString("c_com_acme_shop_model_Auditable <|.. c_com_acme_shop_model_Order")))
                 .andExpect(jsonPath("$.mermaid", containsString("-List~Line~ lines")))
                 .andExpect(jsonPath("$.truncated").value(false))
                 .andExpect(jsonPath("$.nodes[?(@.fqn=='com.acme.shop.model.Order')].line").value(5));
@@ -150,5 +150,40 @@ class JavaApiTest {
         mvc.perform(get("/api/analyses/{id}/uml/class", id).param("view", "summary"))
                 .andExpect(jsonPath("$.nodes.length()").value(1))
                 .andExpect(jsonPath("$.nodes[0].fqn").value("com.acme.shop.model.Order"));
+    }
+
+    @Test
+    void callChainCrossesInterfaceToSingleImplementation() throws Exception {
+        Path d2 = dir.resolve("hex");
+        String b = "hex/src/main/java/org/h/";
+        JavaTestSupport.write(d2, b + "Ctl.java", """
+                package org.h;
+                @RestController
+                public class Ctl {
+                    private final Port port;
+                    public Ctl(Port p) { this.port = p; }
+                    @PostMapping("/p")
+                    public void post() { port.find(); }
+                }
+                """);
+        JavaTestSupport.write(d2, b + "Port.java", "package org.h;\npublic interface Port { void find(); }\n");
+        JavaTestSupport.write(d2, b + "Adapter.java", """
+                package org.h;
+                public class Adapter implements Port {
+                    private final Repo repo;
+                    public Adapter(Repo r) { this.repo = r; }
+                    public void find() { repo.load(); }
+                }
+                """);
+        JavaTestSupport.write(d2, b + "Repo.java", "package org.h;\n@Repository\npublic class Repo { public void load() { } }\n");
+        AnalysisContext ctx = JavaTestSupport.newAnalysis(jdbc, d2);
+        parseStep.run(ctx);
+        long ep = jdbc.queryForObject("SELECT id FROM endpoints WHERE analysis_id = ?", Long.class, ctx.analysisId());
+        mvc.perform(get("/api/analyses/{id}/java/endpoints/{e}/call-chain", ctx.analysisId(), ep))
+                .andExpect(jsonPath("$.calls.length()").value(3))
+                .andExpect(jsonPath("$.calls[1].fromFqn").value("org.h.Port"))
+                .andExpect(jsonPath("$.calls[1].toFqn").value("org.h.Adapter"))
+                .andExpect(jsonPath("$.calls[1].resolved").value(false))
+                .andExpect(jsonPath("$.calls[2].toFqn").value("org.h.Repo"));
     }
 }

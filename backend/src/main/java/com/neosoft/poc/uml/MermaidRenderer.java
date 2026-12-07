@@ -38,10 +38,31 @@ public final class MermaidRenderer {
 
     private static final Pattern ACCESSOR = Pattern.compile("^(get|set|is)[A-Z].*");
 
-    /** Identifiant Mermaid sûr. */
+    /** Identifiant Mermaid sûr (préfixe c_). */
     public static String id(String fqn) {
-        String s = fqn.replaceAll("[^A-Za-z0-9_]", "_");
-        return s.isEmpty() || Character.isDigit(s.charAt(0)) ? "_" + s : s;
+        return "c_" + fqn.replaceAll("[^A-Za-z0-9_]", "_");
+    }
+
+    /** Attribue des identifiants uniques : suffixe numérique en cas de collision après assainissement. */
+    static final class Ids {
+        private final Map<String, String> byKey = new LinkedHashMap<>();
+        private final Set<String> used = new HashSet<>();
+        private final String prefix;
+
+        Ids(String prefix) {
+            this.prefix = prefix;
+        }
+
+        String of(String key) {
+            return byKey.computeIfAbsent(key, k -> {
+                String base = prefix + k.replaceAll("[^A-Za-z0-9_]", "_");
+                String cand = base;
+                for (int i = 2; !used.add(cand); i++) {
+                    cand = base + "_" + i;
+                }
+                return cand;
+            });
+        }
     }
 
     /** Type Java -> type Mermaid : génériques avec ~, aucun caractère <>{}" . */
@@ -110,8 +131,9 @@ public final class MermaidRenderer {
         List<NodeRef> refs = new ArrayList<>();
         Set<String> present = new HashSet<>();
         nodes.forEach(n -> present.add(n.fqn()));
+        Ids ids = new Ids("c_");
         for (ClassNode n : nodes) {
-            String mid = id(n.fqn());
+            String mid = ids.of(n.fqn());
             refs.add(new NodeRef(mid, n.fqn(), n.filePath(), n.line()));
             sb.append("    class ").append(mid).append("[\"").append(type(n.name()).replace('~', ' ').trim()).append("\"] {\n");
             String st = stereotype(n);
@@ -143,8 +165,8 @@ public final class MermaidRenderer {
             if (!present.contains(e.from()) || !present.contains(e.to()) || e.from().equals(e.to())) {
                 continue;
             }
-            String f = id(e.from());
-            String t = id(e.to());
+            String f = ids.of(e.from());
+            String t = ids.of(e.to());
             String line = switch (e.kind()) {
                 case "EXTENDS" -> t + " <|-- " + f;
                 case "IMPLEMENTS" -> interfaceToInterface(nodes, e) ? t + " <|-- " + f : t + " <|.. " + f;
@@ -196,7 +218,9 @@ public final class MermaidRenderer {
         return String.join(".", java.util.Arrays.copyOf(base, n));
     }
 
-    public static Rendered packageDiagram(List<String> packages, List<PackageEdge> edges, List<List<String>> sccs) {
+    public static Rendered packageDiagram(List<String> packages, List<PackageEdge> allEdges, List<List<String>> sccs) {
+        Set<String> known = new HashSet<>(packages);
+        List<PackageEdge> edges = allEdges.stream().filter(e -> known.contains(e.from()) && known.contains(e.to())).toList();
         String prefix = commonPrefix(packages);
         Map<String, Integer> sccOf = new LinkedHashMap<>();
         for (int i = 0; i < sccs.size(); i++) {
@@ -204,18 +228,19 @@ public final class MermaidRenderer {
                 sccOf.put(p, i);
             }
         }
+        Ids ids = new Ids("p_");
         StringBuilder sb = new StringBuilder("flowchart LR\n");
         List<NodeRef> refs = new ArrayList<>();
         for (String p : packages) {
             String label = prefix.isEmpty() ? p : p.substring(prefix.length() + 1);
-            sb.append("    ").append(id("p_" + p)).append("[\"").append(label.isEmpty() ? p : label).append("\"]\n");
-            refs.add(new NodeRef(id("p_" + p), p, null, null));
+            sb.append("    ").append(ids.of(p)).append("[\"").append(label.isEmpty() ? p : label).append("\"]\n");
+            refs.add(new NodeRef(ids.of(p), p, null, null));
         }
         List<Integer> red = new ArrayList<>();
         int idx = 0;
         for (PackageEdge e : edges) {
-            sb.append("    ").append(id("p_" + e.from())).append(" -->|").append(e.weight()).append("| ")
-                    .append(id("p_" + e.to())).append('\n');
+            sb.append("    ").append(ids.of(e.from())).append(" -->|").append(e.weight()).append("| ")
+                    .append(ids.of(e.to())).append('\n');
             Integer a = sccOf.get(e.from());
             if (a != null && a.equals(sccOf.get(e.to()))) {
                 red.add(idx);
@@ -236,12 +261,15 @@ public final class MermaidRenderer {
         return i < 0 ? fqn : fqn.substring(i + 1);
     }
 
+    static final int MAX_SEQUENCE_LINES = 300;
+
     public static Sequence sequence(String httpMethod, String path, String controller, String handler,
                                     List<CallRow> calls) {
         Map<String, List<CallRow>> byCaller = new LinkedHashMap<>();
         for (CallRow c : calls) {
             byCaller.computeIfAbsent(c.fromFqn() + "#" + c.fromMethod(), k -> new ArrayList<>()).add(c);
         }
+        Ids ids = new Ids("c_");
         Set<String> participants = new LinkedHashSet<>();
         participants.add(controller);
         for (CallRow c : calls) {
@@ -253,35 +281,57 @@ public final class MermaidRenderer {
         StringBuilder sb = new StringBuilder("sequenceDiagram\n");
         sb.append("    actor Client\n");
         for (String p : participants) {
-            sb.append("    participant ").append(id(p)).append(" as ").append(simple(p).replaceAll("[^A-Za-z0-9_ ]", "")).append('\n');
+            sb.append("    participant ").append(ids.of(p)).append(" as ").append(simple(p).replaceAll("[^A-Za-z0-9_ ]", "")).append('\n');
         }
         List<String> uncertain = new ArrayList<>();
-        sb.append("    Client->>").append(id(controller)).append(": ").append(httpMethod).append(' ')
+        sb.append("    Client->>").append(ids.of(controller)).append(": ").append(httpMethod).append(' ')
                 .append(path.replaceAll("[;#]", "")).append('\n');
-        emit(sb, uncertain, byCaller, controller, handler, new HashSet<>(), 0);
+        Set<String> expanded = new HashSet<>();
+        expanded.add(controller + "#" + handler);
+        boolean[] truncated = {false};
+        emit(sb, uncertain, byCaller, ids, controller, handler, expanded, 0, truncated);
+        if (truncated[0]) {
+            sb.append("    Note over ").append(ids.of(controller)).append(": diagramme tronqué\n");
+        }
         return new Sequence(sb.toString(), uncertain);
     }
 
-    private static void emit(StringBuilder sb, List<String> uncertain, Map<String, List<CallRow>> byCaller,
-                             String fqn, String method, Set<String> path, int depth) {
-        String key = fqn + "#" + method;
-        if (depth >= com.neosoft.poc.javaanalysis.JavaQueries.MAX_CHAIN_DEPTH || !path.add(key)) {
+    private static int lines(StringBuilder sb) {
+        int n = 0;
+        for (int i = 0; i < sb.length(); i++) {
+            if (sb.charAt(i) == '\n') {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private static void emit(StringBuilder sb, List<String> uncertain, Map<String, List<CallRow>> byCaller, Ids ids,
+                             String fqn, String method, Set<String> expanded, int depth, boolean[] truncated) {
+        if (depth >= com.neosoft.poc.javaanalysis.JavaQueries.MAX_CHAIN_DEPTH) {
             return;
         }
-        for (CallRow c : byCaller.getOrDefault(key, List.of())) {
-            String to = c.toFqn() == null ? c.fromFqn() : c.toFqn();
-            sb.append("    ").append(id(c.fromFqn())).append("->>").append(id(to)).append(": ")
-                    .append(c.toMethod().replaceAll("[^A-Za-z0-9_$]", "")).append("()\n");
+        for (CallRow c : byCaller.getOrDefault(fqn + "#" + method, List.of())) {
             if (!c.resolved()) {
-                sb.append("    Note over ").append(id(to)).append(": incertain\n");
                 uncertain.add(simple(c.fromFqn()) + "." + c.fromMethod() + " -> "
                         + (c.toFqn() == null ? "?" : simple(c.toFqn())) + "." + c.toMethod()
                         + (c.filePath() != null ? " (" + c.filePath() + ":" + c.line() + ")" : ""));
             }
-            if (c.toFqn() != null) {
-                emit(sb, uncertain, byCaller, c.toFqn(), c.toMethod(), path, depth + 1);
+            if (c.toFqn() == null) {
+                continue; // cible inconnue : jamais dessinée, seulement listée dans uncertain
+            }
+            if (truncated[0] || lines(sb) >= MAX_SEQUENCE_LINES) {
+                truncated[0] = true;
+                return;
+            }
+            sb.append("    ").append(ids.of(c.fromFqn())).append("->>").append(ids.of(c.toFqn())).append(": ")
+                    .append(c.toMethod().replaceAll("[^A-Za-z0-9_$]", "")).append("()\n");
+            if (!c.resolved()) {
+                sb.append("    Note over ").append(ids.of(c.toFqn())).append(": incertain\n");
+            }
+            if (expanded.add(c.toFqn() + "#" + c.toMethod())) {
+                emit(sb, uncertain, byCaller, ids, c.toFqn(), c.toMethod(), expanded, depth + 1, truncated);
             }
         }
-        path.remove(key);
     }
 }

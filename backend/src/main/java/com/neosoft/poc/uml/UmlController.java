@@ -37,6 +37,7 @@ public class UmlController {
 
     static final int MAX_CLASSES = 60;
     static final int SUMMARY_SIZE = 15;
+    static final int SUMMARY_AI_LIMIT = 30;
     static final int SUMMARY_MAX_MEMBERS = 10;
 
     private final JdbcTemplate jdbc;
@@ -85,9 +86,10 @@ public class UmlController {
         selected.forEach(t -> fqns.add(t.fqn()));
 
         Map<Long, List<MemberLine>> members = new HashMap<>();
-        jdbc.query("""
-                SELECT type_id, kind, name, signature, type_name, visibility FROM java_members
-                WHERE analysis_id = ? ORDER BY start_line, id""", rs -> {
+        String idList = selected.isEmpty() ? "-1"
+                : selected.stream().map(t -> Long.toString(t.id())).collect(java.util.stream.Collectors.joining(","));
+        jdbc.query("SELECT type_id, kind, name, signature, type_name, visibility FROM java_members"
+                + " WHERE analysis_id = ? AND type_id IN (" + idList + ") ORDER BY start_line, id", rs -> {
             members.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>()).add(new MemberLine(rs.getString(2),
                     rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6)));
         }, id);
@@ -118,6 +120,9 @@ public class UmlController {
                 List<TypeRef> picked = new ArrayList<>();
                 if (fq != null && fq.isArray()) {
                     for (JsonNode n : fq) {
+                        if (picked.size() >= SUMMARY_AI_LIMIT) {
+                            break;
+                        }
                         TypeRef t = byFqn.get(n.asString());
                         if (t != null && !picked.contains(t)) {
                             picked.add(t);

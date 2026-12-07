@@ -17,7 +17,7 @@ Généré par `JavaGroundTruthTest` (analyse déterministe, aucun appel au modè
 | dont résolus par le symbol solver | 54 | 138 |
 | Cycles (package + classe) | 1 | 2 |
 | Blocs dupliqués | 4 | 55 |
-| Durée du parsing (ms) | 814 | 3318 |
-| Durée métriques/cycles/duplication (ms) | 41 | 59 |
+| Durée du parsing (ms) | 465 | 2310 |
+| Durée métriques/cycles/duplication (ms) | 17 | 47 |
 
 Bankflow : vérité terrain établie sur `develop`, clone sur `poc-security-demo` (écarts attendus). Rapport seulement, sans assertion.

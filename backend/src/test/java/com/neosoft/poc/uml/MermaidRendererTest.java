@@ -36,22 +36,22 @@ class MermaidRendererTest {
                 new Edge("a.Base", "a.Port", "FIELD")), true, true, 0);
         String expected = """
                 classDiagram
-                    class a_Base["Base"] {
+                    class c_a_Base["Base"] {
                     }
-                    class a_Port["Port"] {
+                    class c_a_Port["Port"] {
                         <<interface>>
                     }
-                    class a_model_Order["Order"] {
+                    class c_a_model_Order["Order"] {
                         <<entity>>
                         -List~Line~ lines
                         #total(Map~String,Integer~) int
                     }
-                    a_Base <|-- a_model_Order
-                    a_Port <|.. a_model_Order
-                    a_Base --> a_Port
+                    c_a_Base <|-- c_a_model_Order
+                    c_a_Port <|.. c_a_model_Order
+                    c_a_Base --> c_a_Port
                 """;
         assertEquals(expected, r.mermaid());
-        assertEquals("a_model_Order", r.nodes().get(2).mermaidId());
+        assertEquals("c_a_model_Order", r.nodes().get(2).mermaidId());
         assertEquals("a/model/Order.java", r.nodes().get(2).filePath());
     }
 
@@ -72,8 +72,8 @@ class MermaidRendererTest {
             }
             assertFalse(l.contains("<") || l.contains(">") || l.contains("{") && !l.endsWith("{"), l);
         }
-        assertEquals("a_b_C", MermaidRenderer.id("a.b.C"));
-        assertEquals("_1x", MermaidRenderer.id("1x"));
+        assertEquals("c_a_b_C", MermaidRenderer.id("a.b.C"));
+        assertEquals("c_1x", MermaidRenderer.id("1x"));
     }
 
     @Test
@@ -105,16 +105,67 @@ class MermaidRendererTest {
         String expected = """
                 sequenceDiagram
                     actor Client
-                    participant a_web_Ctl as Ctl
-                    participant a_svc_Svc as Svc
-                    participant a_repo_Repo as Repo
-                    Client->>a_web_Ctl: GET /api/o
-                    a_web_Ctl->>a_svc_Svc: find()
-                    a_svc_Svc->>a_repo_Repo: findById()
-                    Note over a_repo_Repo: incertain
+                    participant c_a_web_Ctl as Ctl
+                    participant c_a_svc_Svc as Svc
+                    participant c_a_repo_Repo as Repo
+                    Client->>c_a_web_Ctl: GET /api/o
+                    c_a_web_Ctl->>c_a_svc_Svc: find()
+                    c_a_svc_Svc->>c_a_repo_Repo: findById()
+                    Note over c_a_repo_Repo: incertain
                 """;
         assertEquals(expected, s.mermaid());
         assertEquals(1, s.uncertain().size());
         assertTrue(s.uncertain().get(0).contains("Svc.find -> Repo.findById"));
+    }
+
+    @Test
+    void idsAreDeduplicatedOnCollision() {
+        var r = MermaidRenderer.classDiagram(List.of(
+                new ClassNode("a.b_C", "C", "CLASS", "OTHER", "x", 1, List.of()),
+                new ClassNode("a.b.C", "C", "CLASS", "OTHER", "y", 1, List.of())), List.of(), true, false, 0);
+        assertEquals("c_a_b_C", r.nodes().get(0).mermaidId());
+        assertEquals("c_a_b_C_2", r.nodes().get(1).mermaidId());
+    }
+
+    @Test
+    void sequenceNeverDrawsUnknownCalleeButListsIt() {
+        var s = MermaidRenderer.sequence("GET", "/x", "a.Ctl", "get", List.of(
+                new CallRow("a.Ctl", "get", null, "ok", "a/Ctl.java", 3, false)));
+        assertFalse(s.mermaid().contains("ok()"));
+        assertFalse(s.mermaid().contains("->>c_a_Ctl: ok"));
+        assertEquals(1, s.uncertain().size());
+    }
+
+    @Test
+    void sequenceDiamondStaysBounded() {
+        java.util.ArrayList<CallRow> calls = new java.util.ArrayList<>();
+        calls.add(new CallRow("a.Ctl", "get", "a.L0", "m", "f", 1, true));
+        for (int i = 0; i < 4; i++) {
+            calls.add(new CallRow("a.L" + i, "m", "a.L" + (i + 1) + "A", "m", "f", 1, true));
+            calls.add(new CallRow("a.L" + i, "m", "a.L" + (i + 1) + "B", "m", "f", 2, true));
+            calls.add(new CallRow("a.L" + (i + 1) + "A", "m", "a.L" + (i + 1), "m", "f", 1, true));
+            calls.add(new CallRow("a.L" + (i + 1) + "B", "m", "a.L" + (i + 1), "m", "f", 1, true));
+        }
+        var s = MermaidRenderer.sequence("GET", "/x", "a.Ctl", "get", calls);
+        assertTrue(s.mermaid().split("\n").length < 100);
+        assertFalse(s.mermaid().contains("tronqué"));
+    }
+
+    @Test
+    void sequenceIsCappedWithTruncationNote() {
+        java.util.ArrayList<CallRow> calls = new java.util.ArrayList<>();
+        for (int i = 0; i < 400; i++) {
+            calls.add(new CallRow("a.Ctl", "get", "a.T" + i, "m", "f", i, true));
+        }
+        var s = MermaidRenderer.sequence("GET", "/x", "a.Ctl", "get", calls);
+        assertTrue(s.mermaid().contains("diagramme tronqué"));
+        assertTrue(s.mermaid().split("\n").length < 800);
+    }
+
+    @Test
+    void packageDiagramIgnoresEdgesToUnknownPackages() {
+        var r = MermaidRenderer.packageDiagram(List.of("x.a", "x.b"), List.of(
+                new PackageEdge("x.a", "x.b", 1), new PackageEdge("x.a", "", 2)), List.of());
+        assertFalse(r.mermaid().contains("-->|2|"));
     }
 }
