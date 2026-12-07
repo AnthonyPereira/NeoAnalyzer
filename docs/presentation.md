@@ -39,6 +39,7 @@ Un outil qui se branche sur les dépôts et répond à trois besoins :
 - Rapport de sécurité : secrets, injections, configuration, dépendances vulnérables (OSV.dev).
 - Chat avec sources (fichier et ligne).
 - Seul le Java est analysé en profondeur ; les autres langages se limitent à l'inventaire.
+- Rapport de sécurité : « Pré-audit assisté par IA — ne remplace pas un audit de sécurité professionnel. »
 
 ---
 
@@ -88,11 +89,11 @@ Scénario détaillé : `docs/demo-scenario.md`
 | Mesure | Résultat |
 |---|---|
 | Parsing `ecommerce` | 58/58 classes, 0 inventée, 2/2 endpoints, 40/40 relations |
-| Parsing `bankflow` | 173/173 classes, 32/32 endpoints, 107/107 relations, 0 erreur ; ≈ 3,3 s |
-| Failles plantées détectées | 8/8 (branche locale `poc-security-demo`) |
+| Parsing `bankflow` | 173/173 classes, 32/32 endpoints, 107/107 relations, 0 erreur ; ≈ 2,4 s |
+| Failles plantées détectées | 8/8 (branche locale `poc-security-demo`) ; rapports affichant « Pré-audit assisté par IA — ne remplace pas un audit de sécurité professionnel. » |
 | Constats `bankflow` | 2 critiques, 4 élevés, 13 moyens, 14 faibles |
 | Constats `ecommerce` | 0 critique, 3 élevés, 9 moyens, 5 faibles |
-| Dépendances vulnérables (OSV.dev) | validé sur 3 dépendances connues |
+| Dépendances vulnérables (OSV.dev) | intégration validée par un test réel (`OsvLiveTest`, `-Dosv.live=true`) |
 | Chat sans modèle | hit@8 : 12/18 |
 | Qualité déterministe | `bankflow` : 1 méthode longue, 2 couplages élevés, 2 cycles, 11 duplications ; `ecommerce` : 1 cycle |
 
@@ -106,7 +107,7 @@ Scénario détaillé : `docs/demo-scenario.md`
 | Exactitude des réponses du chat, 15/20 visés (S4) | à mesurer avec Qwen |
 | Résumé d'architecture jugé fidèle | à mesurer avec Qwen |
 | Coût et volume de tokens par analyse (S6) | à mesurer avec Qwen |
-| Inventaire complet des 13 dépôts (S1) | non mesuré : jeton GitHub non configuré, 5 dépôts publics visibles |
+| Inventaire des 13 dépôts du compte (BACKLOG §3) (S1) | non mesuré : jeton GitHub non configuré, 5 dépôts publics visibles sans token |
 | 3 répétitions de démo (S7) | non faites |
 
 ---
@@ -117,7 +118,7 @@ Scénario détaillé : `docs/demo-scenario.md`
 - Le chat sans modèle ne tranche pas « non trouvé » (0/2) et manque 6 questions sur 18.
 - Appels résolus par le solveur de symboles : une partie seulement (ex. 138 sur 776 pour `bankflow`).
 - Les diffs sont générés sur un extrait de fichier ; lignes à vérifier.
-- Pré-audit assisté par IA : ne remplace pas un audit de sécurité professionnel.
+- « Pré-audit assisté par IA — ne remplace pas un audit de sécurité professionnel. »
 
 ---
 
@@ -143,7 +144,7 @@ Scénario détaillé : `docs/demo-scenario.md`
 - Modèle exact et taille de contexte réelle (`LLM_CONTEXT_TOKENS`) ?
 - Mode JSON (`response_format`) supporté ? (`LLM_JSON_MODE`)
 - Embeddings disponibles ? (`EMBEDDINGS_MODEL`)
-- Débit et temps de réponse (bascule du chat à 20 s en mode démo) ?
+- Débit et temps de réponse (bascule du chat en mode démo : délai configurable `POC_CHAT_TIMEOUT_SECONDS`, défaut 20 s) ?
 - Politique de confidentialité sur le code envoyé au modèle.
 
 Le modèle reste interchangeable par configuration.

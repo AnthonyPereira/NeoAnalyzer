@@ -45,7 +45,7 @@ Le clonage (ordre 10, module `ingest`) précède toutes les étapes.
 - `GET /api/analyses/{id}/quality` renvoie des champs en camelCase (`filePath`, `startLine`, `aiVerdict`, `methodCount`...).
 - `POST /api/findings/{id}/refactoring` renvoie 422 `{error}` si le code source du constat est indisponible, et une erreur propre si l'IA n'est pas configurée ; la réponse contient aussi `notes` et `applied:false`.
 - Le diagramme de séquence IA (`?ai=true`) est validé par paires d'appels : toute paire absente de la chaîne d'appels, ou tout participant inventé, est retiré.
-- Ajouts hors contrat : `GET /api/analyses/{id}/report.md` (rapport complet), mode démo (`POC_DEMO_MODE`), tâches `--poc.task=prepare-demo` et `--poc.task=bench`, service du front compilé sur le port 8080. À vérifier une fois ces ajouts fusionnés.
+- Ajouts hors contrat : `GET /api/analyses/{id}/report.md` (rapport complet), mode démo (`POC_DEMO_MODE`), tâches `--poc.task=prepare-demo` et `--poc.task=bench`, service du front compilé sur le port 8080.
 
 # Contrats techniques initiaux (source de vérité donnée aux modules)
 
