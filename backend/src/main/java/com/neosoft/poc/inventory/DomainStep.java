@@ -1,0 +1,136 @@
+package com.neosoft.poc.inventory;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+
+import com.neosoft.poc.common.SecretMasker;
+import com.neosoft.poc.llm.ChatMessage;
+import com.neosoft.poc.llm.LlmCallContext;
+import com.neosoft.poc.llm.LlmClient;
+import com.neosoft.poc.pipeline.AnalysisContext;
+import com.neosoft.poc.pipeline.AnalysisStep;
+import com.neosoft.poc.pipeline.StepSkippedException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Étape IA « Domaine métier » (E2-04) : fiche de profil du dépôt, validée par schéma et sourcée. */
+@Component
+public class DomainStep implements AnalysisStep {
+
+    public static final String KIND = "REPO_PROFILE";
+    private static final Pattern README = Pattern.compile("(?i)readme(\\.(md|txt|rst|adoc))?");
+
+    private final LlmClient llm;
+    private final JdbcTemplate jdbc;
+    private final JsonMapper mapper;
+
+    public DomainStep(LlmClient llm, JdbcTemplate jdbc, JsonMapper mapper) {
+        this.llm = llm;
+        this.jdbc = jdbc;
+        this.mapper = mapper;
+    }
+
+    @Override
+    public String name() {
+        return "Domaine métier (IA)";
+    }
+
+    @Override
+    public int order() {
+        return 250;
+    }
+
+    @Override
+    public void run(AnalysisContext ctx) throws Exception {
+        if (!llm.isConfigured()) {
+            throw new StepSkippedException("IA non configurée");
+        }
+        List<ChatMessage> messages = List.of(
+                ChatMessage.system("""
+                        Tu es un analyste du patrimoine applicatif. À partir des éléments fournis, tu décris à quoi sert \
+                        le dépôt et son domaine métier. Réponds uniquement par un objet JSON, en français, de la forme : \
+                        {"summary": "3 phrases maximum", "domain": "domaine métier en quelques mots", \
+                        "keyFeatures": ["fonctionnalité", ...], "confidence": "HIGH|MEDIUM|LOW", \
+                        "evidence": ["fichier ou classe ayant servi à la déduction", ...]}. \
+                        Le champ evidence doit citer précisément les éléments (fichiers, classes) sur lesquels tu t'appuies. \
+                        Si les éléments sont insuffisants, dis-le dans summary et mets confidence à LOW. N'invente rien."""),
+                ChatMessage.user(buildPrompt(ctx)));
+        RepoProfile profile = llm.chatJson(messages, RepoProfile.class, new LlmCallContext(ctx.analysisId(), "REPO_PROFILE"));
+        jdbc.update("""
+                INSERT INTO ai_results(analysis_id, kind, item_key, json, created_at) VALUES (?,?, '', ?, ?)
+                ON CONFLICT(analysis_id, kind, item_key) DO UPDATE SET json = excluded.json, created_at = excluded.created_at""",
+                ctx.analysisId(), KIND, mapper.writeValueAsString(profile), Instant.now().toString());
+    }
+
+    String buildPrompt(AnalysisContext ctx) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Dépôt : ").append(ctx.repoName()).append("\n\n");
+        sb.append("## README (début)\n").append(readme(ctx)).append("\n\n");
+        sb.append("## Arborescence (profondeur 3)\n").append(SecretMasker.maskInText(tree(ctx.files()))).append("\n\n");
+        sb.append("## Stack détectée\n");
+        for (Map<String, Object> r : jdbc.queryForList(
+                "SELECT kind, name, version FROM repo_stack WHERE analysis_id = ? AND kind <> 'CICD' ORDER BY id",
+                ctx.analysisId())) {
+            sb.append("- ").append(r.get("kind")).append(" : ").append(r.get("name"));
+            if (r.get("version") != null) {
+                sb.append(' ').append(r.get("version"));
+            }
+            sb.append('\n');
+        }
+        List<String> types = javaTypes(ctx.analysisId());
+        if (!types.isEmpty()) {
+            sb.append("\n## Types Java (couches ENTITY, CONTROLLER, SERVICE)\n").append(String.join("\n", types)).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private String readme(AnalysisContext ctx) {
+        String path = ctx.files().stream().filter(f -> README.matcher(f).matches()).findFirst()
+                .orElseGet(() -> ctx.files().stream()
+                        .filter(f -> README.matcher(f.substring(f.lastIndexOf('/') + 1)).matches()).findFirst().orElse(null));
+        if (path == null) {
+            return "(aucun README)";
+        }
+        try {
+            Path p = ctx.repoDir().resolve(path);
+            String text = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
+            String masked = SecretMasker.maskInText(text);
+            return masked.length() > 3000 ? masked.substring(0, 3000) : masked;
+        } catch (Exception e) {
+            return "(README illisible)";
+        }
+    }
+
+    static String tree(List<String> files) {
+        TreeSet<String> dirs = new TreeSet<>();
+        for (String f : files) {
+            String[] parts = f.split("/");
+            StringBuilder cur = new StringBuilder();
+            for (int i = 0; i < Math.min(parts.length - 1, 3); i++) {
+                cur.append(i == 0 ? "" : "/").append(parts[i]);
+                dirs.add(cur + "/");
+            }
+        }
+        return dirs.stream().limit(150).reduce((a, b) -> a + "\n" + b).orElse("(racine uniquement)");
+    }
+
+    private List<String> javaTypes(long analysisId) {
+        Integer table = jdbc.queryForObject(
+                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'java_types'", Integer.class);
+        if (table == null || table == 0) {
+            return List.of();
+        }
+        return jdbc.query("""
+                SELECT layer, name FROM java_types WHERE analysis_id = ? AND layer IN ('ENTITY','CONTROLLER','SERVICE')
+                ORDER BY CASE layer WHEN 'ENTITY' THEN 1 WHEN 'CONTROLLER' THEN 2 ELSE 3 END, name LIMIT 80""",
+                (rs, i) -> rs.getString("layer").toLowerCase(Locale.ROOT) + " : " + rs.getString("name"), analysisId);
+    }
+}

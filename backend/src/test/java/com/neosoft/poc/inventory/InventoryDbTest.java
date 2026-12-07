@@ -1,0 +1,211 @@
+package com.neosoft.poc.inventory;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import com.neosoft.poc.llm.ChatMessage;
+import com.neosoft.poc.llm.LlmCallContext;
+import com.neosoft.poc.llm.LlmClient;
+import com.neosoft.poc.pipeline.AnalysisContext;
+import com.neosoft.poc.pipeline.StepSkippedException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class InventoryDbTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired InventoryStep inventoryStep;
+    @Autowired DomainStep domainStep;
+    @Autowired InventoryQueries queries;
+    @MockitoBean LlmClient llm;
+    @MockitoBean EolChecker eol;
+    @TempDir Path dir;
+
+    long repoId;
+    long analysisId;
+    String repoName;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        repoName = "inv-" + System.nanoTime();
+        jdbc.update("INSERT INTO repos(full_name, name, languages, pushed_at, source) VALUES (?, ?, ?, '2026-01-01T00:00:00Z', 'LOCAL')",
+                "test/" + repoName, repoName, "{\"Java\": 9000, \"TypeScript\": 3000}");
+        repoId = jdbc.queryForObject("SELECT max(id) FROM repos", Long.class);
+        jdbc.update("INSERT INTO analyses(repo_id, status, commit_sha) VALUES (?, 'DONE', 'abc')", repoId);
+        analysisId = jdbc.queryForObject("SELECT max(id) FROM analyses", Long.class);
+        Files.writeString(dir.resolve("pom.xml"), """
+                <project>
+                  <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>3.3.0</version></parent>
+                  <dependencies>
+                    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
+                  </dependencies>
+                </project>""");
+        Files.writeString(dir.resolve("README.md"), "# Banque\nGestion de comptes. password=SuperSecretValue123\n");
+        Files.createDirectories(dir.resolve("src/main/java/app"));
+        Files.writeString(dir.resolve("src/main/java/app/A.java"), "class A {}");
+        jdbc.update("INSERT INTO files(analysis_id, path, language, lines) VALUES (?, 'src/main/java/app/A.java', 'Java', 10)", analysisId);
+    }
+
+    private AnalysisContext ctx() {
+        return new AnalysisContext(analysisId, repoId, "test/" + repoName, repoName, dir, "abc",
+                List.of("pom.xml", "README.md", "src/main/java/app/A.java"));
+    }
+
+    @Test
+    void inventoryStepWritesStackAndDependencies() {
+        when(eol.check(any())).thenReturn(List.of(new EolChecker.EolCheck("Spring Boot", "3.3.0", "2025-05-01", "EOL",
+                "https://endoflife.date/api/spring-boot.json", "2026-01-01T00:00:00Z")));
+        inventoryStep.run(ctx());
+        inventoryStep.run(ctx());  // idempotent
+
+        assertEquals("Inventaire", inventoryStep.name());
+        assertEquals(100, inventoryStep.order());
+        List<String> langs = jdbc.queryForList("SELECT name FROM repo_stack WHERE analysis_id = ? AND kind = 'LANGUAGE' ORDER BY id", String.class, analysisId);
+        assertEquals(List.of("Java", "TypeScript"), langs);
+        assertEquals("3.3.0", jdbc.queryForObject("SELECT version FROM repo_stack WHERE analysis_id = ? AND name = 'Spring Boot'", String.class, analysisId));
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM dependencies WHERE analysis_id = ?", Integer.class, analysisId));
+        assertEquals("EOL", jdbc.queryForObject("SELECT status FROM eol_checks WHERE analysis_id = ?", String.class, analysisId));
+    }
+
+    @Test
+    void languagesFallBackToFileLines() {
+        jdbc.update("UPDATE repos SET languages = NULL WHERE id = ?", repoId);
+        jdbc.update("INSERT INTO files(analysis_id, path, language, lines) VALUES (?, 'x.ts', 'TypeScript', 50)", analysisId);
+        jdbc.update("INSERT INTO files(analysis_id, path, language, lines) VALUES (?, 'package-lock.json', 'lockfile', 5000)", analysisId);
+        inventoryStep.run(ctx());
+        List<String> langs = jdbc.queryForList("SELECT name FROM repo_stack WHERE analysis_id = ? AND kind = 'LANGUAGE' ORDER BY id", String.class, analysisId);
+        assertEquals(List.of("TypeScript", "Java"), langs);
+    }
+
+    @Test
+    void domainStepSkippedWhenLlmNotConfigured() throws Exception {
+        when(llm.isConfigured()).thenReturn(false);
+        assertThrows(StepSkippedException.class, () -> domainStep.run(ctx()));
+        verify(llm, never()).chatJson(any(), any(), any());
+        assertEquals(250, domainStep.order());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void domainStepStoresProfileAndMasksSecrets() throws Exception {
+        inventoryStep.run(ctx());
+        when(llm.isConfigured()).thenReturn(true);
+        RepoProfile profile = new RepoProfile("Application bancaire.", "Banque", List.of("Comptes"), "HIGH", List.of("README.md"));
+        when(llm.chatJson(any(), eq(RepoProfile.class), any(LlmCallContext.class))).thenReturn(profile);
+
+        domainStep.run(ctx());
+        domainStep.run(ctx());  // upsert
+
+        ArgumentCaptor<List<ChatMessage>> captor = ArgumentCaptor.forClass(List.class);
+        verify(llm, org.mockito.Mockito.atLeastOnce()).chatJson(captor.capture(), eq(RepoProfile.class), any());
+        String prompt = captor.getValue().get(1).content();
+        assertTrue(prompt.contains("Gestion de comptes"));
+        assertFalse(prompt.contains("SuperSecretValue123"));
+        assertTrue(prompt.contains("src/main/java/"));
+        assertTrue(prompt.contains("Spring Boot"));
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM ai_results WHERE analysis_id = ? AND kind = 'REPO_PROFILE'", Integer.class, analysisId));
+    }
+
+    @Test
+    void inventoryEndpointCatalogMapAndRisk() throws Exception {
+        jdbc.update("INSERT INTO repo_stack(analysis_id, kind, name, version, source_file, source_line) VALUES (?, 'LANGUAGE', 'Java', NULL, NULL, NULL)", analysisId);
+        jdbc.update("INSERT INTO repo_stack(analysis_id, kind, name, version, source_file, source_line) VALUES (?, 'FRAMEWORK', 'Spring Boot', '3.3.0', 'pom.xml', 3)", analysisId);
+        jdbc.update("INSERT INTO repo_stack(analysis_id, kind, name, version, source_file, source_line) VALUES (?, 'CICD', 'Docker', NULL, 'Dockerfile', 1)", analysisId);
+        jdbc.update("INSERT INTO dependencies(analysis_id, ecosystem, name, version, scope, source_file, source_line) VALUES (?, 'Maven', 'a:b', '1.0', 'compile', 'pom.xml', 9)", analysisId);
+        jdbc.update("INSERT INTO eol_checks(analysis_id, product, version, status) VALUES (?, 'Spring Boot', '3.3.0', 'EOL')", analysisId);
+        jdbc.update("INSERT INTO ai_results(analysis_id, kind, item_key, json, created_at) VALUES (?, 'REPO_PROFILE', '', ?, 'now')", analysisId,
+                "{\"summary\":\"s\",\"domain\":\"Banque\",\"keyFeatures\":[\"f\"],\"confidence\":\"LOW\",\"evidence\":[\"e\"]}");
+        for (String[] f : new String[][] {{"CRITICAL", "TODO"}, {"HIGH", "CONFIRMED"}, {"MEDIUM", "FALSE_POSITIVE"}}) {
+            jdbc.update("INSERT INTO findings(analysis_id, category, rule, title, severity, status, created_at) VALUES (?, 'SECURITY', 'R', 't', ?, ?, 'now')",
+                    analysisId, f[0], f[1]);
+        }
+        for (int i = 0; i < 300; i++) {  // score très élevé : reste dans le top 5 malgré une base partagée
+            jdbc.update("INSERT INTO findings(analysis_id, category, rule, title, severity, status, created_at) VALUES (?, 'SECURITY', 'R', 't', 'CRITICAL', 'TODO', 'now')", analysisId);
+        }
+        jdbc.update("INSERT INTO findings(analysis_id, category, rule, title, severity, status, created_at) VALUES (?, 'QUALITY', 'R', 't', 'CRITICAL', 'TODO', 'now')", analysisId);
+        jdbc.update("INSERT INTO vulnerabilities(analysis_id, ecosystem, name, version, vuln_id, severity) VALUES (?, 'Maven', 'a:b', '1.0', 'CVE-1', 'LOW')", analysisId);
+
+        mvc.perform(get("/api/analyses/{id}/inventory", analysisId))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.stack", hasSize(2)))
+           .andExpect(jsonPath("$.cicd[0].name").value("Docker"))
+           .andExpect(jsonPath("$.dependencies[0].name").value("a:b"))
+           .andExpect(jsonPath("$.dependencies[0].direct").value(true))
+           .andExpect(jsonPath("$.profile.aiGenerated").value(true))
+           .andExpect(jsonPath("$.profile.domain").value("Banque"))
+           .andExpect(jsonPath("$.eol[0].status").value("EOL"));
+
+        mvc.perform(get("/api/analyses/{id}/inventory", 99999999)).andExpect(status().isNotFound());
+
+        mvc.perform(get("/api/inventory/catalog")).andExpect(status().isOk());
+        Map<String, Object> entry = queries.catalog().stream().filter(m -> repoName.equals(m.get("name"))).findFirst().orElseThrow();
+        assertEquals(3016, entry.get("riskScore"));   // 10*301 + 5 + 1 (faux positif et QUALITY exclus)
+        assertEquals("Banque", entry.get("domain"));
+        assertEquals(1, ((Number) entry.get("fileCount")).intValue());
+        assertEquals(analysisId, ((Number) entry.get("analysisId")).longValue());
+
+        mvc.perform(get("/api/inventory/map"))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.nodes[?(@.id=='app:" + repoId + "')].type", hasItem("APP")))
+           .andExpect(jsonPath("$.nodes[?(@.id=='tech:FRAMEWORK:Spring Boot')].type", hasItem("TECH")))
+           .andExpect(jsonPath("$.edges[?(@.from=='app:" + repoId + "')].to", hasItem("tech:FRAMEWORK:Spring Boot")))
+           .andExpect(jsonPath("$.edges[?(@.from=='app:" + repoId + "')].to", hasItem("tech:LANGUAGE:Java")));
+
+        mvc.perform(get("/api/dashboard"))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.repoCount").isNumber())
+           .andExpect(jsonPath("$.analyzedCount").isNumber())
+           .andExpect(jsonPath("$.frameworks['Spring Boot']").isNumber())
+           .andExpect(jsonPath("$.byDomain.Banque").isNumber())
+           .andExpect(jsonPath("$.criticalFindings").isNumber())
+           .andExpect(jsonPath("$.vulnerableDependencies").isNumber())
+           .andExpect(jsonPath("$.topRisks[?(@.analysisId==" + analysisId + ")].riskScore", hasItem(3016)));
+
+        List<InventoryQueries.TechUsage> usage = queries.reposUsing("spring boot");
+        assertTrue(usage.stream().anyMatch(u -> u.repoName().equals(repoName) && "3.3.0".equals(u.version())
+                && "pom.xml".equals(u.sourceFile()) && u.analysisId() == analysisId));
+        assertTrue(queries.reposUsing("a:b").stream().anyMatch(u -> u.repoName().equals(repoName)));
+        assertTrue(queries.reposUsing("   ").isEmpty());
+    }
+
+    @Test
+    void repoWithoutAnalysisHasNullFields() throws Exception {
+        String name = "inv-none-" + System.nanoTime();
+        jdbc.update("INSERT INTO repos(full_name, name, source) VALUES (?, ?, 'LOCAL')", "test/" + name, name);
+        mvc.perform(get("/api/inventory/catalog"))
+           .andExpect(status().isOk());
+        Map<String, Object> entry = queries.catalog().stream().filter(m -> name.equals(m.get("name"))).findFirst().orElseThrow();
+        assertEquals(null, entry.get("analysisId"));
+        assertEquals(null, entry.get("riskScore"));
+        assertEquals(null, entry.get("stack"));
+        assertEquals(null, entry.get("fileCount"));
+    }
+}
