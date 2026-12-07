@@ -16,7 +16,7 @@ Langue : documentation, UI, messages et commentaires en **français**. Code (nom
 
 ## Stack (validée le 7 décembre 2026 — mettre à jour ici si elle change)
 
-- Backend : **Java 21 + Spring Boot 4.2**, build **Maven Wrapper** (`backend/mvnw`, pas de Maven installé). Un seul module, un package par fonctionnalité sous `com.neosoft.poc`.
+- Backend : **Java 21+ (JDK 22 sur le poste) + Spring Boot 4.2**, build **Maven Wrapper** (`backend/mvnw`, pas de Maven installé). Un seul module, un package par fonctionnalité sous `com.neosoft.poc`.
 - Schémas des sorties IA : records Java + Jackson + Bean Validation (Jakarta).
 - Parsing Java : **JavaParser** (+ symbol solver pour les chaînes d'appels).
 - Stockage : SQLite (`sqlite-jdbc` + `JdbcTemplate`, FTS5 pour la recherche du chat) + clones locaux dans `workspace/` (ignoré par git), clonage via JGit.
@@ -29,8 +29,11 @@ Langue : documentation, UI, messages et commentaires en **français**. Code (nom
 ## Commandes
 
 - Backend : `cd backend && ./mvnw spring-boot:run` (port 8080) ; tests : `./mvnw test`.
-- Front : `cd frontend && npm install && npm start` (port 4200, proxy `/api` → 8080) ; build démo : `npm run build`.
-- À compléter au fil des stories (évaluation, mode démo).
+- Front : `cd frontend && npm install && npm start` (port 4200, proxy `/api` → 8080).
+- Démo (un seul serveur) : `cd frontend && npm ci && npx ng build`, puis `cd backend && ./mvnw spring-boot:run` → http://localhost:8080 (front lu dans `frontend/dist/frontend/browser/`). `POC_DEMO_MODE=true` dans `.env` active la bascule du chat sur `demo/chat-answers.json` après `POC_CHAT_TIMEOUT_SECONDS` (défaut 20) ; `POC_DEMO_RECORD=true` enregistre les réponses.
+- Préparer les analyses de démo : `cd backend && ./mvnw -q spring-boot:run -Dspring-boot.run.arguments=--poc.task=prepare-demo` (clones `ecommerce` et `bankflow` sur `poc-security-demo` sous `POC_GT_DIR`, défaut `../workspace/gt` ; port 8080 libre).
+- Banc d'évaluation (S1–S6) : même commande avec `--poc.task=bench` → `eval/results/bench-AAAA-MM-JJ.md`.
+- Tests sur dépôts réels (si `workspace/gt` existe) : `./mvnw test` ; régénérer `eval/results/` : `./mvnw test -Deval.write=true` ; OSV réel : `-Dosv.live=true`.
 
 ## Configuration
 
