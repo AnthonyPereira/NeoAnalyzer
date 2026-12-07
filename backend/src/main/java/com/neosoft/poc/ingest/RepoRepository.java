@@ -32,8 +32,8 @@ public class RepoRepository {
         return kh.getKey().longValue();
     }
 
-    public int count() {
-        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM repos", Integer.class);
+    public int countGithub() {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM repos WHERE source='GITHUB'", Integer.class);
         return n == null ? 0 : n;
     }
 

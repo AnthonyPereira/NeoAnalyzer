@@ -34,7 +34,7 @@ public class Cloner {
     /** SHA distant de la branche (ou de HEAD si branch est null). */
     public String remoteSha(String url, String branch) throws Exception {
         String wanted = branch == null || branch.isBlank() ? "HEAD" : "refs/heads/" + branch;
-        var cmd = Git.lsRemoteRepository().setRemote(url);
+        var cmd = Git.lsRemoteRepository().setRemote(url).setTimeout(60);
         CredentialsProvider cp = credentials(url);
         if (cp != null) {
             cmd.setCredentialsProvider(cp);
@@ -51,7 +51,7 @@ public class Cloner {
     public String clone(String url, String branch, Path dir, boolean shallow) throws Exception {
         deleteRecursively(dir);
         Files.createDirectories(dir.getParent());
-        var cmd = Git.cloneRepository().setURI(url).setDirectory(dir.toFile());
+        var cmd = Git.cloneRepository().setURI(url).setDirectory(dir.toFile()).setTimeout(60);
         if (branch != null && !branch.isBlank()) {
             cmd.setBranch("refs/heads/" + branch).setBranchesToClone(List.of("refs/heads/" + branch));
         }

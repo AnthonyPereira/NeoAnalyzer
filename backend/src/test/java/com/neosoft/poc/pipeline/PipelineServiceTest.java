@@ -68,6 +68,18 @@ class PipelineServiceTest {
     RepoRepository repos;
     @Autowired
     JdbcTemplate jdbc;
+    @Autowired
+    com.neosoft.poc.ingest.RepoController controller;
+
+    @Test
+    void rejectsDotDotName() throws Exception {
+        Path src = Files.createTempDirectory("poc-src2");
+        Files.createDirectories(src.resolve(".git"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> controller.addLocal(new com.neosoft.poc.ingest.RepoController.LocalRepoRequest("..", src.toString(), "main")));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> controller.addLocal(new com.neosoft.poc.ingest.RepoController.LocalRepoRequest("ok", src.getParent().toString(), "main")));
+    }
 
     @Test
     void analyzesLocalRepoAndReuses() throws Exception {
@@ -108,9 +120,18 @@ class PipelineServiceTest {
         assertTrue(seen.stream().anyMatch(c -> c.analysisId() == id && c.commitSha().equals(sha)
                 && c.files().size() == 2));
 
+        // une étape en échec empêche la réutilisation
+        assertFalse(pipeline.startAnalysis(repoId, false).reused());
+        waitDone(jdbc.queryForObject("SELECT MAX(id) FROM analyses WHERE repo_id=?", Long.class, repoId));
+        jdbc.update("UPDATE analysis_steps SET status='DONE' WHERE analysis_id=? AND status='FAILED'", id);
         StartResult second = pipeline.startAnalysis(repoId, false);
         assertTrue(second.reused());
         assertEquals(id, ((Number) second.analysis().get("id")).longValue());
+
+        Long other = jdbc.queryForObject("SELECT MAX(id) FROM analyses WHERE repo_id=?", Long.class, repoId);
+        String d1 = jdbc.queryForObject("SELECT local_path FROM analyses WHERE id=?", String.class, id);
+        String d2 = jdbc.queryForObject("SELECT local_path FROM analyses WHERE id=?", String.class, other);
+        assertFalse(d1.equals(d2));
 
         StartResult forced = pipeline.startAnalysis(repoId, true);
         assertFalse(forced.reused());

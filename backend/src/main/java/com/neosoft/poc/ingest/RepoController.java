@@ -57,7 +57,7 @@ public class RepoController {
 
     @GetMapping("/repos")
     public List<Map<String, Object>> listRepos(@RequestParam(defaultValue = "false") boolean refresh) {
-        if (refresh || repos.count() == 0) {
+        if (refresh || repos.countGithub() == 0) {
             for (GithubRepo r : github.listRepos()) {
                 String languages;
                 try {
@@ -114,6 +114,14 @@ public class RepoController {
             throw new IllegalArgumentException("repoIds est obligatoire.");
         }
         for (Long id : body.repoIds()) {
+            if (id == null) {
+                throw new IllegalArgumentException("repoIds contient une valeur nulle.");
+            }
+            if (repos.findById(id) == null) {
+                throw new NoSuchElementException("Dépôt introuvable : " + id);
+            }
+        }
+        for (Long id : body.repoIds()) {
             out.add(toJson(pipeline.startAnalysis(id, false)));
         }
         return out;
@@ -126,13 +134,19 @@ public class RepoController {
         return m;
     }
 
+    /** POC local mono-utilisateur, API sur localhost : le chemin local est fourni par l'utilisateur. */
     @PostMapping("/repos/local")
     public Map<String, Object> addLocal(@RequestBody LocalRepoRequest body) {
         if (body == null || blank(body.name()) || blank(body.path()) || blank(body.branch())) {
             throw new IllegalArgumentException("name, path et branch sont obligatoires.");
         }
-        if (!Files.isDirectory(Path.of(body.path()))) {
-            throw new IllegalArgumentException("Chemin local introuvable : " + body.path());
+        String n = body.name().trim();
+        if (n.equals(".") || n.equals("..") || n.contains("/") || n.contains("\\")) {
+            throw new IllegalArgumentException("Nom de dépôt invalide : " + n);
+        }
+        Path p = Path.of(body.path());
+        if (!Files.isDirectory(p) || !Files.exists(p.resolve(".git"))) {
+            throw new IllegalArgumentException("Le chemin doit être un dossier contenant un dépôt git : " + body.path());
         }
         long id = repos.upsertLocal(body.name().trim(), Path.of(body.path()).toAbsolutePath().toString(),
                 body.branch().trim());
@@ -169,7 +183,7 @@ public class RepoController {
         if (row == null || row.get("local_path") == null) {
             throw new NoSuchElementException("Analyse introuvable : " + id);
         }
-        if (path.contains("..") || path.startsWith("/") || path.contains("\\") || path.contains(":")) {
+        if (java.util.Arrays.asList(path.split("[/\\]")).contains("..") || path.startsWith("/") || path.contains("\\") || path.contains(":")) {
             throw new IllegalArgumentException("Chemin refusé : " + path);
         }
         Path root = Path.of((String) row.get("local_path")).toAbsolutePath().normalize();

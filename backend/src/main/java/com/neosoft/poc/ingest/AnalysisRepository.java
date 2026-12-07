@@ -45,6 +45,19 @@ public class AnalysisRepository {
                 status, message, now(), analysisId, step);
     }
 
+    public void failInterrupted(String message) {
+        String now = now();
+        jdbc.update("UPDATE analysis_steps SET status='FAILED', message=?, finished_at=? WHERE status IN ('RUNNING','PENDING')",
+                message, now);
+        jdbc.update("UPDATE analyses SET status='FAILED', error=?, current_step=NULL, finished_at=? WHERE status IN ('PENDING','RUNNING')",
+                message, now);
+    }
+
+    public boolean exists(long id) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM analyses WHERE id=?", Integer.class, id);
+        return n != null && n > 0;
+    }
+
     public void markRunning(long id) {
         jdbc.update("UPDATE analyses SET status='RUNNING' WHERE id=?", id);
     }
@@ -73,7 +86,9 @@ public class AnalysisRepository {
     public Long findReusable(long repoId, String sha, String branch) {
         List<Long> ids = jdbc.queryForList("""
                 SELECT id FROM analyses WHERE repo_id=? AND status='DONE' AND commit_sha=?
-                  AND (branch IS ? OR branch = ?) ORDER BY id DESC LIMIT 1
+                  AND (branch IS ? OR branch = ?)
+                  AND NOT EXISTS (SELECT 1 FROM analysis_steps s WHERE s.analysis_id = analyses.id AND s.status='FAILED')
+                ORDER BY id DESC LIMIT 1
                 """, Long.class, repoId, sha, branch, branch);
         return ids.isEmpty() ? null : ids.get(0);
     }

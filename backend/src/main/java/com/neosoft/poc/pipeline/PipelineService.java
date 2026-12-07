@@ -12,6 +12,8 @@ import java.util.concurrent.Executors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -55,6 +57,11 @@ public class PipelineService {
         this.workspace = Path.of(workspaceDir).toAbsolutePath().normalize();
     }
 
+    @EventListener(ApplicationReadyEvent.class)
+    void failInterruptedAnalyses() {
+        analyses.failInterrupted("Analyse interrompue (redémarrage du serveur)");
+    }
+
     @PreDestroy
     void shutdown() {
         executor.shutdownNow();
@@ -78,9 +85,14 @@ public class PipelineService {
             }
         }
         long id = analyses.create(repoId, branch);
-        analyses.insertStep(id, CLONE_STEP, 10);
-        for (AnalysisStep s : sortedSteps()) {
-            analyses.insertStep(id, s.name(), s.order());
+        try {
+            analyses.insertStep(id, CLONE_STEP, 10);
+            for (AnalysisStep s : sortedSteps()) {
+                analyses.insertStep(id, s.name(), s.order());
+            }
+        } catch (RuntimeException e) {
+            analyses.finish(id, "FAILED", "Création des étapes impossible : " + message(e));
+            throw e;
         }
         executor.submit(() -> {
             try {
@@ -103,11 +115,14 @@ public class PipelineService {
         analyses.markRunning(id);
         long repoId = ((Number) repo.get("id")).longValue();
         String name = (String) repo.get("name");
-        Path dir = workspace.resolve(name.replaceAll("[^A-Za-z0-9._-]", "_"));
+        Path dir = workspace.resolve(id + "-" + name.replaceAll("[^A-Za-z0-9_-]", "_")).toAbsolutePath().normalize();
         String sha;
         List<FileInfo> files;
         analyses.startStep(id, CLONE_STEP);
         try {
+            if (!dir.startsWith(workspace)) {
+                throw new IllegalStateException("Dossier de clone hors de l'espace de travail : " + dir);
+            }
             boolean local = "LOCAL".equals(repo.get("source"));
             if (!local) {
                 Cloner.ensureSize(repo.get("size_kb") instanceof Number n ? n.intValue() : null);
