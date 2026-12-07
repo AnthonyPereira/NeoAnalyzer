@@ -99,11 +99,11 @@ export class ReposPage {
   toggleForce(id: number) { this.force.update((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); }
 
   analyze(r: Repo) {
-    this.api.startAnalysis(r.id, this.force().has(r.id)).subscribe((res) => this.started(r, res));
+    this.api.startAnalysis(r.id, this.force().has(r.id)).subscribe({ next: (res) => this.started(r, res), error: () => undefined });
   }
   analyzeSelection() {
     const ids = [...this.selected()];
-    this.api.batch(ids).subscribe((res) => res.forEach((x, i) => this.started(this.repos().find((r) => r.id === ids[i]), x)));
+    this.api.batch(ids).subscribe({ next: (res) => res.forEach((x, i) => this.started(this.repos().find((r) => r.id === ids[i]), x)), error: () => undefined });
   }
   private started(r: Repo | undefined, res: StartResult) {
     const name = r?.name ?? 'dépôt';
@@ -119,23 +119,27 @@ export class ReposPage {
     this.poll();
     this.timer ??= setInterval(() => this.poll(), 2000);
   }
+  private inFlight = new Set<number>();
   private poll() {
     for (const [aid, rid] of [...this.watched]) {
+      if (this.inFlight.has(aid)) continue; // pas de chevauchement
+      this.inFlight.add(aid);
       this.api.analysis(aid, true).subscribe({
         next: (a) => {
+          this.inFlight.delete(aid);
           this.progress.update((p) => ({ ...p, [rid]: a }));
           this.repos.update((l) => l.map((x) => (x.id === rid ? { ...x, latestAnalysis: { id: a.id, status: a.status, commitSha: a.commitSha, finishedAt: a.finishedAt } } : x)));
-          if (!['PENDING', 'RUNNING'].includes(a.status)) {
-            this.watched.delete(aid);
-            if (!this.watched.size && this.timer) { clearInterval(this.timer); this.timer = null; }
-          }
+          if (!['PENDING', 'RUNNING'].includes(a.status)) { this.watched.delete(aid); this.stopIfIdle(); }
         },
-        error: () => this.watched.delete(aid),
+        error: () => { this.inFlight.delete(aid); this.watched.delete(aid); this.stopIfIdle(); },
       });
     }
   }
+  private stopIfIdle() {
+    if (!this.watched.size && this.timer) { clearInterval(this.timer); this.timer = null; }
+  }
 
   addLocal() {
-    this.api.addLocal(this.local).subscribe((r) => { this.messages.update((m) => [...m, `Dépôt local « ${r.name} » ajouté`]); this.load(false); });
+    this.api.addLocal(this.local).subscribe({ next: (r) => { this.messages.update((m) => [...m, `Dépôt local « ${r.name} » ajouté`]); this.load(false); }, error: () => undefined });
   }
 }

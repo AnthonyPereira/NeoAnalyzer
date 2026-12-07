@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { until } from '../../core/util';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import hljs from 'highlight.js/lib/common';
@@ -98,16 +99,16 @@ export class CodeTab {
   readonly gutter = computed(() => { const n = (this.file()?.content ?? '').split('\n').length; return Array.from({ length: n }, (_, i) => i + 1).join('\n'); });
 
   constructor() {
-    effect(() => this.api.files(this.analysisId()).subscribe({ next: (f) => this.files.set(f), error: () => undefined }));
-    effect(() => {
+    effect((oc) => this.api.files(this.analysisId()).pipe(until(oc)).subscribe({ next: (f) => this.files.set(f), error: () => undefined }));
+    effect((oc) => {
       const p = this.path();
       if (!p) { this.file.set(null); return; }
       const parts = p.split('/');
       this.open.update((s) => { const n = new Set(s); parts.slice(0, -1).reduce((acc, x) => { const k = acc ? acc + '/' + x : x; n.add(k); return k; }, ''); return n; });
       this.loading.set(true);
-      this.api.file(this.analysisId(), p).subscribe({ next: (f) => { this.file.set(f); this.loading.set(false); setTimeout(() => this.jump()); }, error: () => { this.file.set(null); this.loading.set(false); } });
+      this.api.file(this.analysisId(), p).pipe(until(oc)).subscribe({ next: (f) => { this.file.set(f); this.loading.set(false); setTimeout(() => this.jump()); }, error: () => { this.file.set(null); this.loading.set(false); } });
     });
-    effect(() => { this.line(); setTimeout(() => this.jump()); });
+    effect((oc) => { this.line(); setTimeout(() => this.jump()); });
   }
 
   isOpen(p: string) { return this.open().has(p); }

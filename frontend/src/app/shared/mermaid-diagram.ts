@@ -80,7 +80,8 @@ export class MermaidDiagramComponent implements OnDestroy {
     });
   }
 
-  ngOnDestroy() { this.pz?.destroy(); }
+  ngOnDestroy() { this.seq++; this.pz?.destroy(); this.cleanup(); }
+  private cleanup() { document.querySelectorAll('[id^="dmmd-"], [id^="mmd-"]').forEach((n) => { if (!this.host().nativeElement.contains(n)) n.remove(); }); }
 
   private async render(def: string, nodes: DiagramNode[]) {
     const run = ++this.seq;
@@ -107,8 +108,8 @@ export class MermaidDiagramComponent implements OnDestroy {
       if (run !== this.seq) return;
       this.host().nativeElement.innerHTML = '';
       this.error.set(e instanceof Error ? e.message : String(e));
-      document.querySelectorAll('[id^="dmmd-"]').forEach((n) => n.remove());
     } finally {
+      this.cleanup();
       if (run === this.seq) this.loading.set(false);
     }
   }

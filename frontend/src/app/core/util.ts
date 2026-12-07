@@ -1,3 +1,4 @@
+import { MonoTypeOperatorFunction, Subject, takeUntil } from 'rxjs';
 export const SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
 export const sevRank = (s?: string | null) => { const i = SEVERITIES.indexOf((s ?? '').toUpperCase()); return i < 0 ? 9 : i; };
 export const sevClass = (s?: string | null) => 'sev sev-' + (s ?? 'none').toLowerCase();
@@ -12,3 +13,10 @@ export function download(name: string, data: Blob | string, type = 'text/plain')
 }
 export const objEntries = (o: Record<string, number> | null | undefined) =>
   Object.entries(o ?? {}).sort((a, b) => b[1] - a[1]);
+
+/** Annule la requête en cours quand l'effet est relancé ou détruit (une réponse ancienne n'écrase jamais la nouvelle). */
+export function until<T>(onCleanup: (fn: () => void) => void): MonoTypeOperatorFunction<T> {
+  const stop = new Subject<void>();
+  onCleanup(() => stop.next());
+  return takeUntil(stop);
+}

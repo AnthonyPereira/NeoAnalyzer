@@ -4,7 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AnalysisDetail, LlmTotals, Profile } from '../../core/models';
-import { shortSha } from '../../core/util';
+import { shortSha, until } from '../../core/util';
 import { ArchitectureTab } from './architecture-tab';
 import { CallsTab } from './calls-tab';
 import { CodeTab } from './code-tab';
@@ -73,12 +73,12 @@ export class AnalysisPage {
   sha = shortSha;
 
   constructor() {
-    effect(() => {
+    effect((oc) => {
       const id = this.id();
       this.a.set(null); this.profile.set(null); this.totals.set(null);
-      this.api.analysis(id).subscribe({ next: (a) => this.a.set(a), error: () => undefined });
-      this.api.inventory(id).subscribe({ next: (i) => this.profile.set(i.profile), error: () => undefined });
-      this.api.llmCalls(id).subscribe({ next: (c) => this.totals.set(c.totals), error: () => undefined });
+      this.api.analysis(id).pipe(until(oc)).subscribe({ next: (a) => this.a.set(a), error: () => undefined });
+      this.api.inventory(id).pipe(until(oc)).subscribe({ next: (i) => this.profile.set(i.profile), error: () => undefined });
+      this.api.llmCalls(id).pipe(until(oc)).subscribe({ next: (c) => this.totals.set(c.totals), error: () => undefined });
     });
   }
 }

@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { until } from '../../core/util';
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
@@ -91,25 +92,25 @@ export class ArchitectureTab {
   readonly archErr = signal('');
 
   constructor() {
-    effect(() => {
+    effect((oc) => {
       const id = this.analysisId();
-      this.api.packages(id).subscribe({ next: (p) => this.packages.set(p), error: () => undefined });
-      this.api.packageUml(id).subscribe({ next: (p) => this.pk.set(p), error: () => undefined });
-      this.api.endpoints(id).subscribe({ next: (e) => this.endpoints.set(e), error: () => undefined });
-      this.api.topMetrics(id).subscribe({ next: (t) => this.top.set(t), error: () => undefined });
-      this.api.architecture(id).subscribe({ next: (a) => this.arch.set(a), error: (e) => this.archErr.set(errorMessage(e) || "Résumé d'architecture indisponible (IA non configurée).") });
+      this.api.packages(id).pipe(until(oc)).subscribe({ next: (p) => this.packages.set(p), error: () => undefined });
+      this.api.packageUml(id).pipe(until(oc)).subscribe({ next: (p) => this.pk.set(p), error: () => undefined });
+      this.api.endpoints(id).pipe(until(oc)).subscribe({ next: (e) => this.endpoints.set(e), error: () => undefined });
+      this.api.topMetrics(id).pipe(until(oc)).subscribe({ next: (t) => this.top.set(t), error: () => undefined });
+      this.api.architecture(id).pipe(until(oc)).subscribe({ next: (a) => this.arch.set(a), error: (e) => this.archErr.set(errorMessage(e) || "Résumé d'architecture indisponible (IA non configurée).") });
     });
-    effect(() => {
+    effect((oc) => {
       const id = this.analysisId(); const view = this.view(); const pkg = this.pkg(); const hide = this.hide();
       if (view === 'package' && !pkg) { this.cls.set(null); return; }
       this.clsMsg.set('');
-      this.api.classUml(id, view, pkg, hide).subscribe({ next: (c) => this.cls.set(c), error: (e) => { this.cls.set(null); this.clsMsg.set(errorMessage(e)); } });
+      this.api.classUml(id, view, pkg, hide).pipe(until(oc)).subscribe({ next: (c) => this.cls.set(c), error: (e) => { this.cls.set(null); this.clsMsg.set(errorMessage(e)); } });
     });
-    effect(() => {
+    effect((oc) => {
       const id = this.analysisId(); const ep = this.ep(); const ai = this.ai();
       this.seqErr.set('');
       if (ep == null) { this.seq.set(null); return; }
-      this.api.sequenceUml(id, ep, ai).subscribe({ next: (s) => this.seq.set(s), error: (e) => { this.seq.set(null); this.seqErr.set(errorMessage(e)); } });
+      this.api.sequenceUml(id, ep, ai).pipe(until(oc)).subscribe({ next: (s) => this.seq.set(s), error: (e) => { this.seq.set(null); this.seqErr.set(errorMessage(e)); } });
     });
   }
   csvUrl() { return this.api.endpointsCsvUrl(this.analysisId()); }

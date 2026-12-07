@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
 import { Finding, FindingStatus, Refactoring } from '../../core/models';
-import { sevClass, sevRank } from '../../core/util';
+import { sevClass, sevRank, until } from '../../core/util';
 import { DiffComponent } from '../../shared/diff';
 import { SrcLinkComponent } from '../../shared/src-link';
 
@@ -49,7 +49,7 @@ export class QualityTab {
   sev = sevClass;
 
   constructor() {
-    effect(() => this.api.quality(this.analysisId()).subscribe({
+    effect((oc) => this.api.quality(this.analysisId()).pipe(until(oc)).subscribe({
       next: (q) => this.findings.set([...q.findings].sort((a, b) => sevRank(a.severity) - sevRank(b.severity))),
       error: () => this.findings.set([]),
     }));
@@ -66,5 +66,8 @@ export class QualityTab {
       error: (e) => { this.errs.update((d) => ({ ...d, [f.id]: errorMessage(e) })); this.busy.update((b) => { const n = new Set(b); n.delete(f.id); return n; }); },
     });
   }
-  setStatus(f: Finding, status: FindingStatus) { this.api.patchFinding(f.id, status, f.statusComment ?? '').subscribe(); }
+  setStatus(f: Finding, status: FindingStatus) { this.api.patchFinding(f.id, status, f.statusComment ?? '').subscribe({
+      next: (res) => this.findings.update((l) => l && l.map((x) => (x.id === f.id ? { ...x, status: res.status as FindingStatus, statusComment: res.statusComment } : x))),
+      error: () => undefined,
+    }); }
 }

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { until } from '../../core/util';
 import { ApiService } from '../../core/api.service';
 import { LlmCalls } from '../../core/models';
 
@@ -25,5 +26,5 @@ export class CallsTab {
   readonly analysisId = input.required<number>();
   private api = inject(ApiService);
   readonly d = signal<LlmCalls | null>(null);
-  constructor() { effect(() => this.api.llmCalls(this.analysisId()).subscribe({ next: (d) => this.d.set(d), error: () => undefined })); }
+  constructor() { effect((oc) => this.api.llmCalls(this.analysisId()).pipe(until(oc)).subscribe({ next: (d) => this.d.set(d), error: () => undefined })); }
 }

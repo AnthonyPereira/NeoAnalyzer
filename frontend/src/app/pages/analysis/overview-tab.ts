@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { until } from '../../core/util';
 import { ApiService } from '../../core/api.service';
 import { AnalysisStep, Inventory } from '../../core/models';
 import { SrcLinkComponent } from '../../shared/src-link';
@@ -52,7 +53,7 @@ export class OverviewTab {
   readonly steps = input<AnalysisStep[]>([]);
   private api = inject(ApiService);
   readonly inv = signal<Inventory | null>(null);
-  constructor() { effect(() => this.api.inventory(this.analysisId()).subscribe({ next: (i) => this.inv.set(i), error: () => undefined })); }
+  constructor() { effect((oc) => this.api.inventory(this.analysisId()).pipe(until(oc)).subscribe({ next: (i) => this.inv.set(i), error: () => undefined })); }
   icon(s: string) { return ({ DONE: '✅', FAILED: '❌', ERROR: '❌', SKIPPED: '⏭', RUNNING: '⏳', PENDING: '⏳' } as Record<string, string>)[s] ?? '•'; }
   evidence(e: unknown): string[] {
     if (e == null) return [];

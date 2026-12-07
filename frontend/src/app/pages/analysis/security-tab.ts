@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, effect, inject, input, signal } fro
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { Finding, FindingStatus, SecurityReport } from '../../core/models';
-import { SEVERITIES, sevClass, sevRank } from '../../core/util';
+import { SEVERITIES, sevClass, sevRank, until } from '../../core/util';
 import { SrcLinkComponent } from '../../shared/src-link';
 import { STATUSES } from './quality-tab';
 
@@ -86,7 +86,7 @@ export class SecurityTab {
   sev = sevClass;
 
   constructor() {
-    effect(() => this.api.security(this.analysisId()).subscribe({
+    effect((oc) => this.api.security(this.analysisId()).pipe(until(oc)).subscribe({
       next: (r) => this.r.set({ ...r, findings: [...r.findings].sort((a, b) => sevRank(a.severity) - sevRank(b.severity)) }),
       error: () => undefined,
     }));
@@ -109,7 +109,7 @@ export class SecurityTab {
   save(f: Finding) {
     const d = this.draft(f);
     this.api.patchFinding(f.id, d.status, d.comment).subscribe((res) => {
-      f.status = res.status as FindingStatus; f.statusComment = res.statusComment;
+      this.r.update((r) => r && { ...r, findings: r.findings.map((x) => (x.id === f.id ? { ...x, status: res.status as FindingStatus, statusComment: res.statusComment } : x)) });
       this.saved.update((s) => new Set(s).add(f.id));
       setTimeout(() => this.saved.update((s) => { const n = new Set(s); n.delete(f.id); return n; }), 2000);
     });

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
+import { until } from '../core/util';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
@@ -68,12 +69,12 @@ export class ChatPanelComponent {
   readonly loading = signal(false);
 
   constructor() {
-    effect(() => {
+    effect((oc) => {
       const id = this.analysisId();
       this.repoName.set(null);
       this.suggestions.set([]);
-      this.api.suggestions(id).subscribe({ next: (s) => this.suggestions.set(s), error: () => undefined });
-      if (id != null) this.api.analysis(id, true).subscribe({ next: (a) => this.repoName.set(a.repoName), error: () => undefined });
+      this.api.suggestions(id).pipe(until(oc)).subscribe({ next: (s) => this.suggestions.set(s), error: () => undefined });
+      if (id != null) this.api.analysis(id, true).pipe(until(oc)).subscribe({ next: (a) => this.repoName.set(a.repoName), error: () => undefined });
     });
   }
 
