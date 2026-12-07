@@ -13,8 +13,8 @@ Backend Spring Boot 4.2 (Java 21, SQLite, JavaParser, JGit), front Angular 22 av
 |---|---|
 | 003 Patrimoine | Liste des dépôts, inventaire (langages, frameworks, build, CI/CD, dépendances, fin de vie), domaine métier (IA), catalogue, carte, tableau de bord |
 | 001 Architecture Java | Parsing (types, membres, appels, endpoints), métriques, cycles, duplication ; diagrammes de classes, de packages et de séquence (Mermaid) ; résumé d'architecture et classes importantes (IA) ; problèmes de conception avec diff de refactorisation proposé (jamais appliqué) |
-| 005 Sécurité | Scan déterministe (secrets, injections, Spring Security, crypto, CORS, logs sensibles), dépendances vulnérables via OSV.dev (nom et version uniquement), qualification IA des alertes, rapport JSON et Markdown, suivi du statut des constats |
-| Chat | Questions sur le code et le patrimoine, réponses sourcées (fait / déduction / non trouvé) ; les questions factuelles sont répondues depuis la base |
+| 005 Sécurité | Scan déterministe (secrets, injections, Spring Security, crypto, CORS, logs sensibles), dépendances vulnérables via OSV.dev (nom et version uniquement), qualification IA des alertes, rapport JSON et Markdown, suivi du statut des constats. Bandeau : « Pré-audit assisté par IA — ne remplace pas un audit de sécurité professionnel. » |
+| Chat | Questions sur le code et le patrimoine, réponses sourcées (fait / déduction / non trouvé) ; les questions sur le patrimoine s'appuient sur l'inventaire |
 
 Contrats techniques et état réel du code : `docs/architecture.md`. Démo : `docs/demo-scenario.md`. Résultats : `docs/rapport-resultats.md`.
 
@@ -45,9 +45,12 @@ Variables du fichier `.env` (jamais commité, aucune valeur réelle dans `.env.e
 | `LLM_TIMEOUT_SECONDS` | délai d'attente d'un appel au modèle (défaut 60) |
 | `EMBEDDINGS_MODEL` | modèle d'embeddings, si disponible |
 | `POC_WORKSPACE_DIR` | dossier des clones locaux (défaut `workspace`) |
-| `POC_DEMO_MODE` | `true` pour le mode démo (voir ci-dessous) |
-| `POC_CHAT_TIMEOUT_SECONDS` | en mode démo, délai avant bascule sur une réponse enregistrée (20) |
-| `POC_DEMO_RECORD` | `true` pour enregistrer les réponses du chat dans `demo/chat-answers.json` |
+| `POC_DEMO_MODE` | `true` pour le mode démo (défaut `false`, voir ci-dessous) |
+| `POC_CHAT_TIMEOUT_SECONDS` | en mode démo, délai configurable avant bascule sur une réponse enregistrée (défaut 20 s) |
+| `POC_DEMO_RECORD` | `true` pour enregistrer les réponses du chat (défaut `false`) |
+| `POC_DEMO_FILE` | fichier des réponses enregistrées (défaut `../demo/chat-answers.json`) |
+| `POC_GT_DIR` | clones de référence pour `prepare-demo` (défaut `../workspace/gt`) |
+| `POC_EVAL_DIR` | dossier de sortie du banc (défaut `../eval`) |
 
 Sans `LLM_BASE_URL` et `LLM_MODEL`, l'IA est désactivée : les analyses déterministes restent disponibles, les étapes IA sont marquées ignorées.
 
@@ -70,21 +73,24 @@ cd frontend && npm install && npm start
 Le front compilé est servi par Spring Boot, sur un seul port :
 
 ```bash
-cd frontend && npm install && npm run build
-cd ../backend && POC_DEMO_MODE=true ./mvnw spring-boot:run
+cd frontend && npm ci && npx ng build
+cd ../backend && ./mvnw spring-boot:run
 ```
 
-Ouvrir http://localhost:8080. En mode démo, les analyses sont pré-calculées ; seul le chat est en direct et bascule sur
-une réponse enregistrée (`demo/chat-answers.json`) si le modèle ne répond pas dans `POC_CHAT_TIMEOUT_SECONDS` secondes.
-Pour enregistrer ces réponses, lancer avec `POC_DEMO_RECORD=true`.
+Ouvrir http://localhost:8080. Avec `POC_DEMO_MODE=true` dans `.env`, les analyses sont pré-calculées ; seul le chat est en direct et bascule sur
+une réponse enregistrée (`demo/chat-answers.json`) si le modèle ne répond pas dans `POC_CHAT_TIMEOUT_SECONDS` secondes (défaut 20).
+`demo/chat-answers.json` est livré vide : l'alimenter avec Qwen la veille, en lançant avec `POC_DEMO_RECORD=true`.
 
 ## Préparer les analyses de démo
 
 Avant une démo (de préférence la veille), analyser les dépôts de démo et mettre les résultats en cache :
 
 ```bash
-cd backend && ./mvnw spring-boot:run -Dspring-boot.run.arguments=--poc.task=prepare-demo
+mkdir -p data
+cd backend && ./mvnw -q spring-boot:run -Dspring-boot.run.arguments=--poc.task=prepare-demo
 ```
+
+Prérequis : dossier `data/` à la racine, port 8080 libre, clones sous `POC_GT_DIR` (`ecommerce` et `bankflow` sur la branche `poc-security-demo`). `AnthonyPereira/bankflow` est ajouté si l'API GitHub répond.
 
 La branche `poc-security-demo` de `bankflow` (failles plantées) reste locale ; voir `eval/README.md` pour l'analyser via `POST /api/repos/local`.
 Le rapport complet d'une analyse est disponible via `GET /api/analyses/{id}/report.md`.
@@ -92,10 +98,10 @@ Le rapport complet d'une analyse est disponible via `GET /api/analyses/{id}/repo
 ## Banc d'évaluation
 
 ```bash
-cd backend && ./mvnw spring-boot:run -Dspring-boot.run.arguments=--poc.task=bench
+cd backend && ./mvnw -q spring-boot:run -Dspring-boot.run.arguments=--poc.task=bench
 ```
 
-Produit `eval/results/bench-<date>.md`. Vérité terrain et failles plantées : `eval/README.md`.
+Produit `eval/results/bench-AAAA-MM-JJ.md`. Vérité terrain et failles plantées : `eval/README.md`.
 
 ## Tests
 
@@ -130,4 +136,4 @@ CLAUDE.md           règles du projet
 - Sans modèle, le chat répond depuis la recherche plein texte : hit@8 12/18, et il ne sait pas répondre « non trouvé ».
 - Sans `GITHUB_TOKEN`, seuls les dépôts publics sont visibles.
 - Les diffs de refactorisation sont proposés, jamais appliqués ; ils sont générés sur un extrait de fichier (lignes à vérifier).
-- Pré-audit assisté par IA : ne remplace pas un audit de sécurité professionnel.
+- « Pré-audit assisté par IA — ne remplace pas un audit de sécurité professionnel. »
