@@ -182,7 +182,7 @@ class JavaGroundTruthTest {
             }
         }
         Path out = Path.of("../eval/results");
-        if (Files.isDirectory(Path.of("../eval"))) {
+        if (Boolean.getBoolean("eval.write") && Files.isDirectory(Path.of("../eval"))) {
             Files.createDirectories(out);
             Files.writeString(out.resolve("java-parsing.md"), md.toString(), StandardCharsets.UTF_8);
         }

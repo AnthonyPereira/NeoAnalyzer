@@ -137,8 +137,12 @@ class ChatRetrievalEvalTest {
                 + "| ID | Dépôt | Question | Attendu | Kind | Nb sources | 1re source | Résultat |\n|---|---|---|---|---|---|---|---|\n"
                 + table;
         Path out = Path.of("../eval/results/chat-retrieval.md");
-        Files.createDirectories(out.getParent());
-        Files.writeString(out, md);
+        if (Boolean.getBoolean("eval.write")) {
+            Files.createDirectories(out.getParent());
+            Files.writeString(out, md);
+        } else {
+            System.out.println(md);
+        }
         System.out.println("E9 chat : hit@8 " + hits + "/" + expectedHit + ", NOT_FOUND " + nfOk + "/" + nfExpected);
         assertTrue(hits + nfOk > 0);
     }
