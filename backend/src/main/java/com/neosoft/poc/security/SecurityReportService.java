@@ -62,7 +62,30 @@ public class SecurityReportService {
             vc.put(s, (int) vulns.stream().filter(v -> s.equals(v.get("severity"))).count());
         }
         report.put("vulnerabilityCounts", vc);
+        report.put("vulnerabilityCheck", osvStatus(analysisId));
         return report;
+    }
+
+    /** État de la vérification OSV : {checked, checkedAt, error}. Absent = non effectuée. */
+    private Map<String, Object> osvStatus(long analysisId) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        List<String> json = jdbc.queryForList(
+                "SELECT json FROM ai_results WHERE analysis_id=? AND kind='OSV_STATUS' AND item_key=''", String.class, analysisId);
+        if (json.isEmpty()) {
+            out.put("checked", false);
+            out.put("checkedAt", null);
+            out.put("error", "Vérification OSV non lancée");
+            return out;
+        }
+        JsonNode n = mapper.readTree(json.get(0));
+        out.put("checked", n.path("checked").asBoolean(false));
+        out.put("checkedAt", n.path("checkedAt").isMissingNode() || n.path("checkedAt").isNull() ? null : n.path("checkedAt").asString());
+        out.put("error", n.path("error").isMissingNode() || n.path("error").isNull() ? null : n.path("error").asString());
+        return out;
+    }
+
+    private static String cell(Object o) {
+        return o == null ? "—" : o.toString().replace("|", "\\|").replace("\r", " ").replace("\n", " ");
     }
 
     private Map<String, Object> summary(long analysisId) {
@@ -176,7 +199,7 @@ public class SecurityReportService {
             }
             md.append('\n');
             if (f.get("evidence") != null) {
-                md.append("\n```\n").append(f.get("evidence")).append("\n```\n");
+                md.append("\n```\n").append(f.get("evidence").toString().replace("```", "`​``")).append("\n```\n");
             }
             if (f.get("aiVerdict") != null) {
                 md.append("\nQualification IA (déduit) : **").append(f.get("aiVerdict")).append("** — ")
@@ -190,15 +213,21 @@ public class SecurityReportService {
         }
         md.append("## Dépendances vulnérables (OSV.dev)\n\n");
         List<Map<String, Object>> vulns = (List<Map<String, Object>>) r.get("vulnerabilities");
+        Map<String, Object> check = (Map<String, Object>) r.get("vulnerabilityCheck");
+        if (!Boolean.TRUE.equals(check.get("checked"))) {
+            md.append("**Vérification OSV non effectuée**").append(check.get("error") == null ? "" : " : " + cell(check.get("error")))
+                    .append("\n\n");
+        }
         if (vulns.isEmpty()) {
-            md.append("Aucune vulnérabilité connue relevée.\n");
+            if (Boolean.TRUE.equals(check.get("checked"))) {
+                md.append("Aucune vulnérabilité connue relevée.\n");
+            }
         } else {
             md.append("| Dépendance | Version | Vulnérabilité | Sévérité | Correctif |\n|---|---|---|---|---|\n");
             for (Map<String, Object> v : vulns) {
-                md.append("| ").append(v.get("name")).append(" | ").append(v.get("version")).append(" | [")
-                        .append(v.get("vulnId")).append("](").append(v.get("sourceUrl")).append(") | ")
-                        .append(v.get("severity")).append(" | ").append(v.get("fixedVersion") == null ? "—" : v.get("fixedVersion"))
-                        .append(" |\n");
+                md.append("| ").append(cell(v.get("name"))).append(" | ").append(cell(v.get("version"))).append(" | [")
+                        .append(cell(v.get("vulnId"))).append("](").append(cell(v.get("sourceUrl"))).append(") | ")
+                        .append(cell(v.get("severity"))).append(" | ").append(cell(v.get("fixedVersion"))).append(" |\n");
             }
         }
         return md.toString();
@@ -207,6 +236,10 @@ public class SecurityReportService {
     public Map<String, Object> updateStatus(long findingId, String status, String comment) {
         if (status == null || !STATUSES.contains(status)) {
             throw new IllegalArgumentException("Statut invalide : valeurs acceptées TODO, CONFIRMED, FALSE_POSITIVE, FIXED");
+        }
+        if (comment != null) {
+            comment = comment.length() > 1000 ? comment.substring(0, 1000) : comment;
+            comment = Masking.maskAll(comment);
         }
         int n = jdbc.update("UPDATE findings SET status=?, status_comment=? WHERE id=?", status, comment, findingId);
         if (n == 0) {

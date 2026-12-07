@@ -1,5 +1,7 @@
 package com.neosoft.poc.security;
 
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -20,6 +22,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -41,12 +44,36 @@ public class VulnerableDependenciesStep implements AnalysisStep {
     private final JsonMapper mapper;
     private final Map<String, JsonNode> cache = new ConcurrentHashMap<>();
 
+    /** Constructeur de production : délais de connexion 10 s et de lecture 30 s. */
     @Autowired
     public VulnerableDependenciesStep(RestClient.Builder builder, JdbcTemplate jdbc, JsonMapper mapper,
                                       @Value("${OSV_BASE_URL:https://api.osv.dev}") String baseUrl) {
+        this(builder.requestFactory(timeoutFactory()), jdbc, mapper, baseUrl, false);
+    }
+
+    /** Pour les tests : conserve la fabrique de requêtes déjà liée au builder (MockRestServiceServer). */
+    VulnerableDependenciesStep(RestClient.Builder builder, JdbcTemplate jdbc, JsonMapper mapper, String baseUrl,
+                               boolean keepFactory) {
         this.client = builder.baseUrl(baseUrl).build();
         this.jdbc = jdbc;
         this.mapper = mapper;
+    }
+
+    private static JdkClientHttpRequestFactory timeoutFactory() {
+        JdkClientHttpRequestFactory f = new JdkClientHttpRequestFactory(
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
+        f.setReadTimeout(Duration.ofSeconds(30));
+        return f;
+    }
+
+    private void saveStatus(long analysisId, boolean checked, String error) {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("checked", checked);
+        m.put("checkedAt", Instant.now().toString());
+        m.put("error", error);
+        jdbc.update("INSERT INTO ai_results(analysis_id, kind, item_key, json, created_at) VALUES (?, 'OSV_STATUS', '', ?, ?)"
+                + " ON CONFLICT(analysis_id, kind, item_key) DO UPDATE SET json=excluded.json, created_at=excluded.created_at",
+                analysisId, mapper.writeValueAsString(m), Instant.now().toString());
     }
 
     @Override
@@ -70,6 +97,8 @@ public class VulnerableDependenciesStep implements AnalysisStep {
         Integer table = jdbc.queryForObject("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='dependencies'",
                 Integer.class);
         if (table == null || table == 0) {
+            jdbc.update("DELETE FROM vulnerabilities WHERE analysis_id=?", ctx.analysisId());
+            saveStatus(ctx.analysisId(), false, "Inventaire des dépendances indisponible");
             throw new StepSkippedException("Inventaire des dépendances indisponible");
         }
         List<Dep> deps = new ArrayList<>();
@@ -83,14 +112,19 @@ public class VulnerableDependenciesStep implements AnalysisStep {
                 }, ctx.analysisId());
         jdbc.update("DELETE FROM vulnerabilities WHERE analysis_id=?", ctx.analysisId());
         if (deps.isEmpty()) {
+            saveStatus(ctx.analysisId(), true, null);
             throw new StepSkippedException("Aucune dépendance avec version concrète");
         }
         try {
             int count = check(ctx.analysisId(), deps);
+            saveStatus(ctx.analysisId(), true, null);
             log.info("OSV : {} vulnérabilités pour l'analyse {}", count, ctx.analysisId());
         } catch (RuntimeException e) {
-            throw new StepSkippedException("OSV.dev injoignable ou réponse invalide (" + e.getClass().getSimpleName()
-                    + ") : vérification des dépendances non effectuée");
+            // pas de résultat partiel : on retire les lignes déjà insérées et on mémorise l'échec
+            jdbc.update("DELETE FROM vulnerabilities WHERE analysis_id=?", ctx.analysisId());
+            String msg = "OSV.dev injoignable ou réponse invalide (" + e.getClass().getSimpleName() + ")";
+            saveStatus(ctx.analysisId(), false, msg);
+            throw new StepSkippedException(msg + " : vérification des dépendances non effectuée");
         }
     }
 
@@ -135,14 +169,13 @@ public class VulnerableDependenciesStep implements AnalysisStep {
         if (cached != null) {
             return cached;
         }
-        JsonNode node;
         try {
-            node = mapper.readTree(client.get().uri("/v1/vulns/{id}", id).retrieve().body(String.class));
+            JsonNode node = mapper.readTree(client.get().uri("/v1/vulns/{id}", id).retrieve().body(String.class));
+            cache.put(id, node);
+            return node;
         } catch (RuntimeException e) {
-            node = mapper.createObjectNode();
+            return mapper.createObjectNode(); // échec : détail inconnu (UNKNOWN), jamais mis en cache
         }
-        cache.put(id, node);
-        return node;
     }
 
     private void insert(long analysisId, Dep d, JsonNode v, String id, String now) {
@@ -229,7 +262,9 @@ public class VulnerableDependenciesStep implements AnalysisStep {
             String q = i < y.length ? y[i] : "0";
             int c;
             if (p.matches("\\d+") && q.matches("\\d+")) {
-                c = Long.compare(Long.parseLong(p), Long.parseLong(q));
+                String pp = p.replaceFirst("^0+(?=.)", "");
+                String qq = q.replaceFirst("^0+(?=.)", "");
+                c = pp.length() != qq.length() ? Integer.compare(pp.length(), qq.length()) : pp.compareTo(qq);
             } else {
                 c = p.compareTo(q);
             }

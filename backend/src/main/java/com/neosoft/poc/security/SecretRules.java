@@ -32,9 +32,7 @@ final class SecretRules {
         boolean colonAllowed = lowerPath.matches(".*\\.(ts|tsx|js|jsx|json|py|yml|yaml|properties|conf|toml|ini|env)$")
                 || lowerPath.endsWith("/.env") || lowerPath.equals(".env");
         List<ScanFinding> out = new ArrayList<>();
-        if (line.length() > 5000) {
-            return out;
-        }
+        boolean longLine = line.length() > Masking.MAX_LINE;
         Set<String> seen = new HashSet<>();
         String sevHigh = testFile ? "MEDIUM" : "HIGH";
         String sevCrit = testFile ? "MEDIUM" : "CRITICAL";
@@ -48,6 +46,9 @@ final class SecretRules {
         find(out, seen, Masking.GITHUB, 0, "SECRET_GITHUB_TOKEN", "Jeton GitHub en dur", sevHigh, "CWE-798", path, lineNo,
                 line);
         find(out, seen, Masking.JWT, 0, "SECRET_JWT", "Jeton JWT en dur", sevHigh, "CWE-798", path, lineNo, line);
+        if (longLine) {
+            return out; // lignes très longues (minifiées) : seuls les motifs fixes ci-dessus sont cherchés
+        }
         Matcher um = Masking.URL_CREDS.matcher(line);
         while (um.find()) {
             String pwd = um.group(1);

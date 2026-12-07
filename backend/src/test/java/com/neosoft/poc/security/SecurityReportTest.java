@@ -79,6 +79,46 @@ class SecurityReportTest {
     }
 
     @Test
+    void qualificationPromptNeverContainsSecrets() throws Exception {
+        String key = "Zq8-Inv3nted-K3y-Value-0042";
+        String aws = "AKIA" + "ABCDEFGHIJKLMNOP";
+        Files.writeString(dir.resolve("Svc.java"), "class Svc {\n  String password = \"" + key + "\";\n  String auth = \"" + aws + "\";\n"
+                + "  void f(String x) throws Exception {\n    Runtime.getRuntime().exec(\"sh \" + x);\n  }\n"
+                + "  // -----BEGIN RSA PRIVATE KEY-----\n  // " + key + "\n  // -----END RSA PRIVATE KEY-----\n"
+                + "  String h = \"Authorization: Bearer " + key + "\";\n}\n");
+        jdbc.update("INSERT INTO findings(analysis_id, category, rule, title, severity, file_path, start_line, end_line, evidence, status, created_at)"
+                + " VALUES (?,'SECURITY','SECRET_HARDCODED','Secret','HIGH','Svc.java',2,2,'String password = \"Zq8****042\";','TODO','t')", analysisId);
+        jdbc.update("INSERT INTO findings(analysis_id, category, rule, title, severity, file_path, start_line, end_line, evidence, status, created_at)"
+                + " VALUES (?,'SECURITY','COMMAND_INJECTION','Cmd','CRITICAL','Svc.java',5,5,'exec','TODO','t')", analysisId);
+        when(llm.isConfigured()).thenReturn(true);
+        when(llm.chatJson(any(), eq(SecurityQualificationStep.Qualification.class), any(LlmCallContext.class)))
+                .thenReturn(new SecurityQualificationStep.Qualification("TO_CHECK", "ok", "", "fix"));
+        qualification.run(new AnalysisContext(analysisId, 1, "t/t", "t", dir, "sha", List.of()));
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<List<com.neosoft.poc.llm.ChatMessage>> captor = org.mockito.ArgumentCaptor.forClass(List.class);
+        org.mockito.Mockito.verify(llm, org.mockito.Mockito.atLeast(1)).chatJson(captor.capture(),
+                eq(SecurityQualificationStep.Qualification.class), any(LlmCallContext.class));
+        assertThat(captor.getAllValues()).isNotEmpty();
+        boolean leaked = captor.getAllValues().stream().flatMap(List::stream)
+                .anyMatch(m -> m.content().contains(key) || m.content().contains(aws));
+        assertThat(leaked).as("secret présent dans un prompt").isFalse();
+        assertThat(captor.getAllValues().stream().flatMap(List::stream)
+                .anyMatch(m -> m.content().contains(SecurityQualificationStep.MASKED_LINE))).isTrue();
+    }
+
+    @Test
+    void markdownEscapesAndOsvNotice() throws Exception {
+        jdbc.update("UPDATE findings SET evidence='a ``` b' WHERE id=?", critical);
+        jdbc.update("UPDATE vulnerabilities SET name='x|y' WHERE analysis_id=? AND vuln_id='V-LOW'", analysisId);
+        mvc.perform(get("/api/analyses/{id}/security/report.md", analysisId))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Vérification OSV non effectuée")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("x\\|y")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("a ``` b"))));
+        mvc.perform(get("/api/analyses/{id}/security/report", analysisId))
+                .andExpect(jsonPath("$.vulnerabilityCheck.checked").value(false));
+    }
+
+    @Test
     void qualificationIsSkippedWhenAiNotConfigured() {
         when(llm.isConfigured()).thenReturn(false);
         org.assertj.core.api.Assertions.assertThatThrownBy(

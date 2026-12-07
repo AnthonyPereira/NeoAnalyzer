@@ -78,18 +78,22 @@ public class SecurityScanStep implements AnalysisStep {
             boolean test = TEST_PATH.matcher(path).matches();
             boolean code = CODE_EXT.matcher(path).matches();
             List<ScanFinding> found = new ArrayList<>();
-            for (int i = 0; i < lines.size(); i++) {
-                found.addAll(SecretRules.scanLine(path, i + 1, lines.get(i), test, code));
+            try {
+                for (int i = 0; i < lines.size(); i++) {
+                    found.addAll(SecretRules.scanLine(path, i + 1, lines.get(i), test, code));
+                }
+            } catch (RuntimeException | StackOverflowError e) {
+                log.warn("Scan des secrets impossible pour {} : {}", path, e.getClass().getSimpleName());
             }
             if (!test) {
-                if (lower.endsWith(".java")) {
-                    try {
+                try {
+                    if (lower.endsWith(".java")) {
                         found.addAll(javaRules.scan(path, content, lines, endpoints, flags));
-                    } catch (RuntimeException e) {
-                        log.warn("Analyse AST impossible pour {} : {}", path, e.getClass().getSimpleName());
+                    } else if (lower.endsWith(".properties") || lower.endsWith(".yml") || lower.endsWith(".yaml")) {
+                        found.addAll(ConfigRules.scan(path, lines));
                     }
-                } else if (lower.endsWith(".properties") || lower.endsWith(".yml") || lower.endsWith(".yaml")) {
-                    found.addAll(ConfigRules.scan(path, lines));
+                } catch (RuntimeException | StackOverflowError e) {
+                    log.warn("Analyse impossible pour {} : {}", path, e.getClass().getSimpleName());
                 }
             }
             for (ScanFinding f : found) {
@@ -166,12 +170,22 @@ public class SecurityScanStep implements AnalysisStep {
         void replaceSecurityFindings(long analysisId, List<ScanFinding> findings) {
             jdbc.update("DELETE FROM findings WHERE analysis_id=? AND category='SECURITY'", analysisId);
             String now = Instant.now().toString();
-            for (ScanFinding f : findings) {
-                jdbc.update("INSERT INTO findings(analysis_id, category, rule, title, severity, file_path, start_line, end_line,"
-                        + " evidence, principle, status, extra, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,'TODO',?,?)",
-                        analysisId, "SECURITY", f.rule(), f.title(), f.severity(), f.filePath(), f.startLine(), f.endLine(),
-                        f.evidence(), f.cwe(), f.extra(), now);
-            }
+            jdbc.batchUpdate("INSERT INTO findings(analysis_id, category, rule, title, severity, file_path, start_line, end_line,"
+                    + " evidence, principle, status, extra, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,'TODO',?,?)",
+                    findings, 200, (ps, f) -> {
+                        ps.setLong(1, analysisId);
+                        ps.setString(2, "SECURITY");
+                        ps.setString(3, f.rule());
+                        ps.setString(4, f.title());
+                        ps.setString(5, f.severity());
+                        ps.setString(6, f.filePath());
+                        ps.setObject(7, f.startLine());
+                        ps.setObject(8, f.endLine());
+                        ps.setString(9, f.evidence());
+                        ps.setString(10, f.cwe());
+                        ps.setString(11, f.extra());
+                        ps.setString(12, now);
+                    });
         }
     }
 }

@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.neosoft.poc.common.SecretMasker;
 import com.neosoft.poc.llm.ChatMessage;
 import com.neosoft.poc.llm.LlmCallContext;
 import com.neosoft.poc.llm.LlmClient;
@@ -66,8 +67,9 @@ public class SecuritySummaryStep implements AnalysisStep {
                         Réponds uniquement par un objet JSON {"summary": "...", "priorities": ["...", "..."]}. \
                         N'invente aucun constat absent de la liste."""), ChatMessage.user(sb.toString())),
                         SecuritySummary.class, new LlmCallContext(ctx.analysisId(), "security-summary"));
-                summary.put("text", s.summary());
-                summary.put("priorities", s.priorities());
+                summary.put("text", Masking.maskAll(SecretMasker.maskInText(s.summary())));
+                summary.put("priorities", s.priorities().stream()
+                        .map(p -> Masking.maskAll(SecretMasker.maskInText(p))).toList());
                 summary.put("aiGenerated", true);
             } catch (RuntimeException e) {
                 log.warn("Synthèse IA impossible, synthèse déterministe conservée : {}", e.getClass().getSimpleName());

@@ -54,7 +54,7 @@ class OsvTest {
                 .andRespond(withSuccess("{\"results\":[{\"vulns\":[{\"id\":\"GHSA-test-0001\"}]}]}", org.springframework.http.MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://osv.test/v1/vulns/GHSA-test-0001"))
                 .andRespond(withSuccess(VULN, org.springframework.http.MediaType.APPLICATION_JSON));
-        var step = new VulnerableDependenciesStep(builder, jdbc, mapper, "https://osv.test");
+        var step = new VulnerableDependenciesStep(builder, jdbc, mapper, "https://osv.test", true);
         step.run(new AnalysisContext(id, 1, "t/t", "t", null, "sha", List.of()));
         server.verify();
         Map<String, Object> v = jdbc.queryForMap("SELECT * FROM vulnerabilities WHERE analysis_id=?", id);
@@ -73,8 +73,19 @@ class OsvTest {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo("https://osv.test/v1/querybatch")).andRespond(withServerError());
-        var step = new VulnerableDependenciesStep(builder, jdbc, mapper, "https://osv.test");
+        var step = new VulnerableDependenciesStep(builder, jdbc, mapper, "https://osv.test", true);
+        jdbc.update("INSERT INTO vulnerabilities(analysis_id, name, vuln_id, severity) VALUES (?, 'partiel', 'X', 'LOW')", id);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> step.run(new AnalysisContext(id, 1, "t/t", "t", null, "sha", List.of())))
                 .isInstanceOf(com.neosoft.poc.pipeline.StepSkippedException.class).hasMessageContaining("OSV");
+        // pas de résultat partiel, et l'état d'échec est mémorisé
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM vulnerabilities WHERE analysis_id=?", Integer.class, id)).isZero();
+        assertThat(jdbc.queryForObject("SELECT json FROM ai_results WHERE analysis_id=? AND kind='OSV_STATUS'", String.class, id))
+                .contains("\"checked\":false");
+    }
+
+    @Test
+    void versionComparisonNeverThrows() {
+        assertThat(VulnerableDependenciesStep.compare("99999999999999999999999", "1")).isPositive();
+        assertThat(VulnerableDependenciesStep.compare("1.2.3", "1.10.0")).isNegative();
     }
 }
