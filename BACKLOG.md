@@ -102,7 +102,7 @@ Données = **mes propres dépôts GitHub** (compte `AnthonyPereira`). D'autres d
            API backend ──► UI web (dashboard, diagrammes Mermaid, rapports, chat)
 ```
 
-Stack **validée le 7 décembre 2026** : backend **Java 21 + Spring Boot 4.2** (Maven Wrapper), **JavaParser** pour le parsing, **SQLite** (FTS5 pour la recherche), JGit pour le clonage, front **Angular + Mermaid.js**, embeddings via l'endpoint Neosoft si disponible, sinon recherche plein texte seule. Détail et commandes : `CLAUDE.md`.
+Stack **validée le 7 décembre 2026** : backend **Java 21 + Spring Boot 4.2** (Maven Wrapper), **JavaParser** pour le parsing, **SQLite** (FTS5 pour la recherche), JGit pour le clonage, front **Angular + Mermaid.js**, recherche plein texte seule (aucun modèle d'embeddings sur l'endpoint Neosoft, cf. §8). Détail et commandes : `CLAUDE.md`.
 
 ---
 
@@ -372,7 +372,7 @@ Estimation en **points** (Fibonacci). Une story = une valeur démontrable.
 | E7-04 | Réponses toujours sourcées | M | 3 |
 | E7-05 | Questions suggérées | S | 1 |
 
-**E7-01 — Indexation.** Découpage du code par classe/méthode + fiches d'inventaire + constats ; embeddings (endpoint Neosoft ou modèle local) + recherche plein texte (hybride).
+**E7-01 — Indexation.** Découpage du code par classe/méthode + fiches d'inventaire + constats ; recherche plein texte (aucun modèle d'embeddings disponible à ce jour, cf. §8 ; hybride si un modèle le devient).
 
 **E7-02 — Question sur un dépôt.** *En tant que Karim, je veux demander « où est calculé le montant d'un virement ? » et obtenir une réponse précise.* Réponse en < 15 s, en français, avec extraits de code.
 
@@ -488,6 +488,12 @@ Durée estimée : **5 à 6 semaines** à 1 développeur assisté par IA ; **3 à
 4. Limites de débit / quotas ? Le POC peut-il tourner depuis mon poste ?
 5. Le code envoyé est-il journalisé ou conservé côté serveur ?
 6. Qui valide l'utilisation de dépôts de collègues ou de l'entreprise par la suite ?
+
+**Réponses obtenues (8 décembre 2026) :**
+1. Modèle `Qwen3.8-27B-FP8` servi par vLLM, id API `standard` (`LLM_MODEL=standard`, base `/models/Qwen--Qwen3.8-27B-FP8` d'après `/models`). Variantes listées, non testées : `standard-high-qwen-3-8`, `standard-max-qwen-3-8`. Fenêtre de contexte : à confirmer (`LLM_CONTEXT_TOKENS=32000` est une valeur prudente par défaut, non mesurée).
+2. Oui : endpoint compatible API OpenAI (`/models`, `/chat/completions`) ; JSON mode (`response_format: json_object`) vérifié. *Function calling* non testé.
+3. Aucun modèle d'embeddings listé : recherche plein texte seule (FTS5).
+Questions 4 à 6 : sans réponse à ce jour.
 
 ---
 
