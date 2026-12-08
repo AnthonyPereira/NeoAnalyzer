@@ -132,7 +132,7 @@ CLAUDE.md           règles du projet
 ## Limites connues
 
 - Seul le Java est analysé en profondeur ; les autres langages se limitent à l'inventaire.
-- Les mesures qui dépendent du modèle (résumé d'architecture, qualification IA, exactitude du chat, coût en tokens) ne sont pas encore faites : Qwen n'est pas branché (voir `docs/rapport-resultats.md`).
+- Qwen est branché : les mesures dépendant du modèle sont dans `docs/rapport-resultats.md` et `eval/results/bench-2026-12-08.md`.
 - Sans modèle, le chat répond depuis la recherche plein texte : hit@8 12/18, et il ne sait pas répondre « non trouvé ».
 - Sans `GITHUB_TOKEN`, seuls les dépôts publics sont visibles.
 - Les diffs de refactorisation sont proposés, jamais appliqués ; ils sont générés sur un extrait de fichier (lignes à vérifier).
