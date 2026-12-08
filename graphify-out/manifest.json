@@ -1,20 +1,1106 @@
 {
   "BACKLOG.md": {
-    "mtime": 1796635558.2190256,
-    "seen": 1796636155.3196378,
-    "ast_hash": "a4480630c5558f0aeb67f3f4ae146074",
-    "semantic_hash": "a4480630c5558f0aeb67f3f4ae146074"
+    "mtime": 1796636804.0319004,
+    "seen": 1796655535.2890556,
+    "ast_hash": "0567c3c0a9ebaaf9056e055aa3b44e5d",
+    "semantic_hash": "0567c3c0a9ebaaf9056e055aa3b44e5d"
   },
   "CLAUDE.md": {
-    "mtime": 1796635965.2784846,
-    "seen": 1796636155.3196378,
-    "ast_hash": "0ee1c299e3aca1a0571b023b48491bfa",
-    "semantic_hash": "0ee1c299e3aca1a0571b023b48491bfa"
+    "mtime": 1796652362.005121,
+    "seen": 1796655535.2890556,
+    "ast_hash": "ee300f2290b8d1e6fa9122398e27adf6",
+    "semantic_hash": "ee300f2290b8d1e6fa9122398e27adf6"
   },
   "graphify-out/converted/catalogue_idees_applications_IA_67ead0c1.md": {
     "mtime": 1796636002.625815,
     "seen": 1796636155.3196378,
     "ast_hash": "5613fbf25e96e472f2e918fa50dd87ad",
     "semantic_hash": "5613fbf25e96e472f2e918fa50dd87ad"
+  },
+  "backend/mvnw": {
+    "mtime": 1796636804.0,
+    "seen": 1796655535.2885551,
+    "ast_hash": "ab50dd89da7da2346b28003352eeeeeb",
+    "semantic_hash": "ab50dd89da7da2346b28003352eeeeeb"
+  },
+  "backend/pom.xml": {
+    "mtime": 1796636821.385638,
+    "seen": 1796655535.2890556,
+    "ast_hash": "fb3208259c6b593938a837666ce59666",
+    "semantic_hash": "fb3208259c6b593938a837666ce59666"
+  },
+  "backend/src/main/java/com/neosoft/poc/PocApplication.java": {
+    "mtime": 1796636804.0,
+    "seen": 1796655535.2890556,
+    "ast_hash": "cc03fe06ee6476738c762b579e6fc0a7",
+    "semantic_hash": "cc03fe06ee6476738c762b579e6fc0a7"
+  },
+  "backend/src/main/java/com/neosoft/poc/chat/ChatAnswer.java": {
+    "mtime": 1796639545.9291146,
+    "seen": 1796655535.2890556,
+    "ast_hash": "e5e0e6fa38b6c7bb407eacd4731c4605",
+    "semantic_hash": "e5e0e6fa38b6c7bb407eacd4731c4605"
+  },
+  "backend/src/main/java/com/neosoft/poc/chat/ChatController.java": {
+    "mtime": 1796652361.8244758,
+    "seen": 1796655535.2890556,
+    "ast_hash": "78636e1f4116b14cec316ffd8f516fe2",
+    "semantic_hash": "78636e1f4116b14cec316ffd8f516fe2"
+  },
+  "backend/src/main/java/com/neosoft/poc/chat/ChatIndexStep.java": {
+    "mtime": 1796639545.9301138,
+    "seen": 1796655535.2890556,
+    "ast_hash": "24330e7561db192c3501a1ce776c9b1f",
+    "semantic_hash": "24330e7561db192c3501a1ce776c9b1f"
+  },
+  "backend/src/main/java/com/neosoft/poc/chat/ChatResponse.java": {
+    "mtime": 1796652361.8254788,
+    "seen": 1796655535.2890556,
+    "ast_hash": "738beda1076a222276abd8cb5dd11a98",
+    "semantic_hash": "738beda1076a222276abd8cb5dd11a98"
+  },
+  "backend/src/main/java/com/neosoft/poc/chat/ChatService.java": {
+    "mtime": 1796639545.931113,
+    "seen": 1796655535.2890556,
+    "ast_hash": "3021e9aa74e9d621fc79a8437057b571",
+    "semantic_hash": "3021e9aa74e9d621fc79a8437057b571"
+  },
+  "backend/src/main/java/com/neosoft/poc/chat/ChatSource.java": {
+    "mtime": 1796639545.9316163,
+    "seen": 1796655535.2890556,
+    "ast_hash": "415936dbec74b47721c664c9fb2eccd4",
+    "semantic_hash": "415936dbec74b47721c664c9fb2eccd4"
+  },
+  "backend/src/main/java/com/neosoft/poc/chat/ChatText.java": {
+    "mtime": 1796639545.9316163,
+    "seen": 1796655535.2890556,
+    "ast_hash": "e0393359a1e2845ae0958a211eebdd5f",
+    "semantic_hash": "e0393359a1e2845ae0958a211eebdd5f"
+  },
+  "backend/src/main/java/com/neosoft/poc/common/ApiExceptionHandler.java": {
+    "mtime": 1796637510.7635458,
+    "seen": 1796655535.2890556,
+    "ast_hash": "55ac48fd555fec4390fa64485ca8ce94",
+    "semantic_hash": "55ac48fd555fec4390fa64485ca8ce94"
+  },
+  "backend/src/main/java/com/neosoft/poc/common/NotFoundException.java": {
+    "mtime": 1796637510.7635458,
+    "seen": 1796655535.2890556,
+    "ast_hash": "108444f46ae4fd58c3dac9434e846dc2",
+    "semantic_hash": "108444f46ae4fd58c3dac9434e846dc2"
+  },
+  "backend/src/main/java/com/neosoft/poc/common/SecretMasker.java": {
+    "mtime": 1796637510.7635458,
+    "seen": 1796655535.2890556,
+    "ast_hash": "bd11c0e8d0f79154632c60ccc75efb95",
+    "semantic_hash": "bd11c0e8d0f79154632c60ccc75efb95"
+  },
+  "backend/src/main/java/com/neosoft/poc/demo/BenchTask.java": {
+    "mtime": 1796652361.826988,
+    "seen": 1796655535.2890556,
+    "ast_hash": "f4c8f2edd1b805a975995e7dd332827b",
+    "semantic_hash": "f4c8f2edd1b805a975995e7dd332827b"
+  },
+  "backend/src/main/java/com/neosoft/poc/demo/DemoChatFallback.java": {
+    "mtime": 1796652361.8274875,
+    "seen": 1796655535.2890556,
+    "ast_hash": "112f5ea446a318da935d33160f880e0f",
+    "semantic_hash": "112f5ea446a318da935d33160f880e0f"
+  },
+  "backend/src/main/java/com/neosoft/poc/demo/PrepareDemoTask.java": {
+    "mtime": 1796652361.8284888,
+    "seen": 1796655535.2890556,
+    "ast_hash": "9590e7d6b17941e6b8683ad5984079cf",
+    "semantic_hash": "9590e7d6b17941e6b8683ad5984079cf"
+  },
+  "backend/src/main/java/com/neosoft/poc/github/GithubClient.java": {
+    "mtime": 1796637629.9048605,
+    "seen": 1796655535.2890556,
+    "ast_hash": "4deac4705f6fc269460c35243ea1eb88",
+    "semantic_hash": "4deac4705f6fc269460c35243ea1eb88"
+  },
+  "backend/src/main/java/com/neosoft/poc/github/GithubController.java": {
+    "mtime": 1796637629.9048605,
+    "seen": 1796655535.2890556,
+    "ast_hash": "a8c426bad25c29d040b5b3fdff268c54",
+    "semantic_hash": "a8c426bad25c29d040b5b3fdff268c54"
+  },
+  "backend/src/main/java/com/neosoft/poc/github/GithubException.java": {
+    "mtime": 1796637629.9058118,
+    "seen": 1796655535.2890556,
+    "ast_hash": "ffa6a7feba87dc4c794fd75fad46e911",
+    "semantic_hash": "ffa6a7feba87dc4c794fd75fad46e911"
+  },
+  "backend/src/main/java/com/neosoft/poc/github/GithubRepo.java": {
+    "mtime": 1796637629.906315,
+    "seen": 1796655535.2890556,
+    "ast_hash": "cf4974596579ba5afcdfa924e8aaf679",
+    "semantic_hash": "cf4974596579ba5afcdfa924e8aaf679"
+  },
+  "backend/src/main/java/com/neosoft/poc/ingest/AnalysisRepository.java": {
+    "mtime": 1796637629.906315,
+    "seen": 1796655535.2890556,
+    "ast_hash": "3e0dc259026fbb070bd0cd44ffed1ddc",
+    "semantic_hash": "3e0dc259026fbb070bd0cd44ffed1ddc"
+  },
+  "backend/src/main/java/com/neosoft/poc/ingest/Cloner.java": {
+    "mtime": 1796637629.9073193,
+    "seen": 1796655535.2890556,
+    "ast_hash": "1e5d02d0cab25e5ce0c0af1694364d44",
+    "semantic_hash": "1e5d02d0cab25e5ce0c0af1694364d44"
+  },
+  "backend/src/main/java/com/neosoft/poc/ingest/ContentMasker.java": {
+    "mtime": 1796637629.9073193,
+    "seen": 1796655535.2890556,
+    "ast_hash": "f24436c8d9ec6825075f67dd3fddb9c0",
+    "semantic_hash": "f24436c8d9ec6825075f67dd3fddb9c0"
+  },
+  "backend/src/main/java/com/neosoft/poc/ingest/FileFilter.java": {
+    "mtime": 1796637629.9073193,
+    "seen": 1796655535.2890556,
+    "ast_hash": "ddf54574f61217c6cc89ddaef9dd8d80",
+    "semantic_hash": "ddf54574f61217c6cc89ddaef9dd8d80"
+  },
+  "backend/src/main/java/com/neosoft/poc/ingest/IngestConfig.java": {
+    "mtime": 1796637629.9083185,
+    "seen": 1796655535.2890556,
+    "ast_hash": "2ae8c4ebebd6d22d181141a96da061be",
+    "semantic_hash": "2ae8c4ebebd6d22d181141a96da061be"
+  },
+  "backend/src/main/java/com/neosoft/poc/ingest/RepoController.java": {
+    "mtime": 1796637629.9083185,
+    "seen": 1796655535.2890556,
+    "ast_hash": "2740c3bc2aed103d9b34d8475459f43c",
+    "semantic_hash": "2740c3bc2aed103d9b34d8475459f43c"
+  },
+  "backend/src/main/java/com/neosoft/poc/ingest/RepoRepository.java": {
+    "mtime": 1796637629.9083185,
+    "seen": 1796655535.2890556,
+    "ast_hash": "bc4273523cc612c81ce8158cd6105c99",
+    "semantic_hash": "bc4273523cc612c81ce8158cd6105c99"
+  },
+  "backend/src/main/java/com/neosoft/poc/inventory/DomainStep.java": {
+    "mtime": 1796638419.626686,
+    "seen": 1796655535.2890556,
+    "ast_hash": "6430f9f3632a86d452de741114233459",
+    "semantic_hash": "6430f9f3632a86d452de741114233459"
+  },
+  "backend/src/main/java/com/neosoft/poc/inventory/EolChecker.java": {
+    "mtime": 1796638419.6271896,
+    "seen": 1796655535.2890556,
+    "ast_hash": "de27339b6fd07ced481bce9fe749f22a",
+    "semantic_hash": "de27339b6fd07ced481bce9fe749f22a"
+  },
+  "backend/src/main/java/com/neosoft/poc/inventory/InventoryController.java": {
+    "mtime": 1796638419.6271896,
+    "seen": 1796655535.2890556,
+    "ast_hash": "08d47b3833f22329dec3da0f46812c3d",
+    "semantic_hash": "08d47b3833f22329dec3da0f46812c3d"
+  },
+  "backend/src/main/java/com/neosoft/poc/inventory/InventoryQueries.java": {
+    "mtime": 1796638419.62872,
+    "seen": 1796655535.2890556,
+    "ast_hash": "a54d021f04685f4dbaeea83d97176b4f",
+    "semantic_hash": "a54d021f04685f4dbaeea83d97176b4f"
+  },
+  "backend/src/main/java/com/neosoft/poc/inventory/InventoryStep.java": {
+    "mtime": 1796638419.62872,
+    "seen": 1796655535.2890556,
+    "ast_hash": "0e81e742a6912a418cd1d2f957c61951",
+    "semantic_hash": "0e81e742a6912a418cd1d2f957c61951"
+  },
+  "backend/src/main/java/com/neosoft/poc/inventory/RepoProfile.java": {
+    "mtime": 1796638419.62872,
+    "seen": 1796655535.2890556,
+    "ast_hash": "e4bd2ebe5c392e618228bc5c5940f545",
+    "semantic_hash": "e4bd2ebe5c392e618228bc5c5940f545"
+  },
+  "backend/src/main/java/com/neosoft/poc/inventory/StackDetector.java": {
+    "mtime": 1796638419.62872,
+    "seen": 1796655535.2890556,
+    "ast_hash": "575bc3fb16c1ec4f0b24ed3795908807",
+    "semantic_hash": "575bc3fb16c1ec4f0b24ed3795908807"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaai/AiStore.java": {
+    "mtime": 1796639707.7943916,
+    "seen": 1796655535.2890556,
+    "ast_hash": "8d52966b0bb5e87fe200615a98ddb3be",
+    "semantic_hash": "8d52966b0bb5e87fe200615a98ddb3be"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaai/ArchitectureController.java": {
+    "mtime": 1796639707.7953951,
+    "seen": 1796655535.2890556,
+    "ast_hash": "551f26a865536dbf50d9c7ab0eb649b8",
+    "semantic_hash": "551f26a865536dbf50d9c7ab0eb649b8"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaai/ArchitectureSummary.java": {
+    "mtime": 1796639707.7953951,
+    "seen": 1796655535.2890556,
+    "ast_hash": "7a7f7c0a5d606165883900d668badfb6",
+    "semantic_hash": "7a7f7c0a5d606165883900d668badfb6"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaai/ArchitectureSummaryStep.java": {
+    "mtime": 1796639707.7963953,
+    "seen": 1796655535.2890556,
+    "ast_hash": "ed431e31ad42eb49c3add6efc9a26d07",
+    "semantic_hash": "ed431e31ad42eb49c3add6efc9a26d07"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaai/ImportantClasses.java": {
+    "mtime": 1796639707.7963953,
+    "seen": 1796655535.2890556,
+    "ast_hash": "e26cf4445e9ed151968e134f4a09b0eb",
+    "semantic_hash": "e26cf4445e9ed151968e134f4a09b0eb"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaai/ImportantClassesStep.java": {
+    "mtime": 1796639707.7963953,
+    "seen": 1796655535.2890556,
+    "ast_hash": "06cc1ca8fb49148710379654e263fe4b",
+    "semantic_hash": "06cc1ca8fb49148710379654e263fe4b"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaai/PackageBatchSummary.java": {
+    "mtime": 1796639707.7974524,
+    "seen": 1796655535.2890556,
+    "ast_hash": "d2ef33dc21dbfe1500ac643fef521aa0",
+    "semantic_hash": "d2ef33dc21dbfe1500ac643fef521aa0"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaai/PackageSummary.java": {
+    "mtime": 1796639707.7974524,
+    "seen": 1796655535.2890556,
+    "ast_hash": "ef32738076948fe3bd97538de3b60d5d",
+    "semantic_hash": "ef32738076948fe3bd97538de3b60d5d"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaai/SequenceSteps.java": {
+    "mtime": 1796639707.7974524,
+    "seen": 1796655535.2890556,
+    "ast_hash": "dbdf72af4040d0a07fea93f501b50556",
+    "semantic_hash": "dbdf72af4040d0a07fea93f501b50556"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaai/SourceVerifier.java": {
+    "mtime": 1796639707.7974524,
+    "seen": 1796655535.2890556,
+    "ast_hash": "40996de98fc8715a244218c7915ab554",
+    "semantic_hash": "40996de98fc8715a244218c7915ab554"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaanalysis/DuplicationDetector.java": {
+    "mtime": 1796638723.7946942,
+    "seen": 1796655535.2890556,
+    "ast_hash": "c5589d97ed6761a1757361b9c958a40c",
+    "semantic_hash": "c5589d97ed6761a1757361b9c958a40c"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaanalysis/GraphAlgorithms.java": {
+    "mtime": 1796638723.7957332,
+    "seen": 1796655535.2890556,
+    "ast_hash": "c9447fe6358ee944631d66bce4279d02",
+    "semantic_hash": "c9447fe6358ee944631d66bce4279d02"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaanalysis/JavaController.java": {
+    "mtime": 1796638723.7957332,
+    "seen": 1796655535.2890556,
+    "ast_hash": "58ce4cf3cf6a9cb7d12cc5e745eca2db",
+    "semantic_hash": "58ce4cf3cf6a9cb7d12cc5e745eca2db"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaanalysis/JavaMetricsStep.java": {
+    "mtime": 1796638723.7967331,
+    "seen": 1796655535.2890556,
+    "ast_hash": "3e64024fda77e94ff137ef6c17d60153",
+    "semantic_hash": "3e64024fda77e94ff137ef6c17d60153"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaanalysis/JavaModel.java": {
+    "mtime": 1796638723.7967331,
+    "seen": 1796655535.2890556,
+    "ast_hash": "2cd10c631ee2cb8bb1819d177c85789c",
+    "semantic_hash": "2cd10c631ee2cb8bb1819d177c85789c"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaanalysis/JavaParseStep.java": {
+    "mtime": 1796638723.7967331,
+    "seen": 1796655535.2890556,
+    "ast_hash": "d6df188ca563c8c4a1cb1be1bed3e1df",
+    "semantic_hash": "d6df188ca563c8c4a1cb1be1bed3e1df"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaanalysis/JavaQueries.java": {
+    "mtime": 1796638723.797733,
+    "seen": 1796655535.2890556,
+    "ast_hash": "7b81100c1de1e33e047ca58df277c52e",
+    "semantic_hash": "7b81100c1de1e33e047ca58df277c52e"
+  },
+  "backend/src/main/java/com/neosoft/poc/javaanalysis/JavaSourceParser.java": {
+    "mtime": 1796638723.797733,
+    "seen": 1796655535.2890556,
+    "ast_hash": "b966e25d573e22b5fb8efcd4e5b89a7c",
+    "semantic_hash": "b966e25d573e22b5fb8efcd4e5b89a7c"
+  },
+  "backend/src/main/java/com/neosoft/poc/llm/ChatMessage.java": {
+    "mtime": 1796637510.7645438,
+    "seen": 1796655535.2890556,
+    "ast_hash": "f0a4319f358974475e8148c7579ffa48",
+    "semantic_hash": "f0a4319f358974475e8148c7579ffa48"
+  },
+  "backend/src/main/java/com/neosoft/poc/llm/LlmCallContext.java": {
+    "mtime": 1796637510.7645438,
+    "seen": 1796655535.2890556,
+    "ast_hash": "177d46efb219e58d468209e76ca9eb23",
+    "semantic_hash": "177d46efb219e58d468209e76ca9eb23"
+  },
+  "backend/src/main/java/com/neosoft/poc/llm/LlmCallLog.java": {
+    "mtime": 1796637510.7645438,
+    "seen": 1796655535.2890556,
+    "ast_hash": "84bf1458daf9a95d8728158e7652458a",
+    "semantic_hash": "84bf1458daf9a95d8728158e7652458a"
+  },
+  "backend/src/main/java/com/neosoft/poc/llm/LlmClient.java": {
+    "mtime": 1796637510.7655413,
+    "seen": 1796655535.2890556,
+    "ast_hash": "adc090db7212be948bbe0e4a2e99a944",
+    "semantic_hash": "adc090db7212be948bbe0e4a2e99a944"
+  },
+  "backend/src/main/java/com/neosoft/poc/llm/LlmController.java": {
+    "mtime": 1796637510.7655413,
+    "seen": 1796655535.2890556,
+    "ast_hash": "62cd380568fd145992ea812908ea819b",
+    "semantic_hash": "62cd380568fd145992ea812908ea819b"
+  },
+  "backend/src/main/java/com/neosoft/poc/llm/LlmException.java": {
+    "mtime": 1796637510.7655413,
+    "seen": 1796655535.2890556,
+    "ast_hash": "a4f0e7252362f28265f68bf8c0125423",
+    "semantic_hash": "a4f0e7252362f28265f68bf8c0125423"
+  },
+  "backend/src/main/java/com/neosoft/poc/llm/MapReduce.java": {
+    "mtime": 1796637510.766581,
+    "seen": 1796655535.2890556,
+    "ast_hash": "2ba53e116b94617e3b0a4022f912dc83",
+    "semantic_hash": "2ba53e116b94617e3b0a4022f912dc83"
+  },
+  "backend/src/main/java/com/neosoft/poc/llm/RestClientConfig.java": {
+    "mtime": 1796637510.766581,
+    "seen": 1796655535.2890556,
+    "ast_hash": "ca380a90c79aad9c82982e2735d4a9aa",
+    "semantic_hash": "ca380a90c79aad9c82982e2735d4a9aa"
+  },
+  "backend/src/main/java/com/neosoft/poc/llm/TokenBudget.java": {
+    "mtime": 1796637510.766581,
+    "seen": 1796655535.2890556,
+    "ast_hash": "d912ec3da4fa5fef5efc36549074b121",
+    "semantic_hash": "d912ec3da4fa5fef5efc36549074b121"
+  },
+  "backend/src/main/java/com/neosoft/poc/llm/TokenBudgetExceededException.java": {
+    "mtime": 1796637510.7675848,
+    "seen": 1796655535.2890556,
+    "ast_hash": "e98cd0276d48925e7aba6480b45333c9",
+    "semantic_hash": "e98cd0276d48925e7aba6480b45333c9"
+  },
+  "backend/src/main/java/com/neosoft/poc/pipeline/AnalysisContext.java": {
+    "mtime": 1796637629.9093187,
+    "seen": 1796655535.2890556,
+    "ast_hash": "f364878bebf18b2a4de96a913248074c",
+    "semantic_hash": "f364878bebf18b2a4de96a913248074c"
+  },
+  "backend/src/main/java/com/neosoft/poc/pipeline/AnalysisStep.java": {
+    "mtime": 1796637629.9093187,
+    "seen": 1796655535.2890556,
+    "ast_hash": "824f61d6224fa61507714dd0125b68eb",
+    "semantic_hash": "824f61d6224fa61507714dd0125b68eb"
+  },
+  "backend/src/main/java/com/neosoft/poc/pipeline/PipelineService.java": {
+    "mtime": 1796637629.909984,
+    "seen": 1796655535.2890556,
+    "ast_hash": "b4c3d45faebd47c4b37dc537a1fc76f7",
+    "semantic_hash": "b4c3d45faebd47c4b37dc537a1fc76f7"
+  },
+  "backend/src/main/java/com/neosoft/poc/pipeline/StepSkippedException.java": {
+    "mtime": 1796637629.909984,
+    "seen": 1796655535.2890556,
+    "ast_hash": "d0b4f282fd876a777c3c778e86eb7669",
+    "semantic_hash": "d0b4f282fd876a777c3c778e86eb7669"
+  },
+  "backend/src/main/java/com/neosoft/poc/quality/CodeExcerpt.java": {
+    "mtime": 1796639707.798452,
+    "seen": 1796655535.2890556,
+    "ast_hash": "7fcbdfeffe66eff48fd0ba44c9d94a07",
+    "semantic_hash": "7fcbdfeffe66eff48fd0ba44c9d94a07"
+  },
+  "backend/src/main/java/com/neosoft/poc/quality/QualityController.java": {
+    "mtime": 1796639707.798452,
+    "seen": 1796655535.2890556,
+    "ast_hash": "bc49d117c483882700906e091e8cfd7b",
+    "semantic_hash": "bc49d117c483882700906e091e8cfd7b"
+  },
+  "backend/src/main/java/com/neosoft/poc/quality/QualityExplanation.java": {
+    "mtime": 1796639707.7994516,
+    "seen": 1796655535.2890556,
+    "ast_hash": "24991fdce1b9489f0ade80fb17217470",
+    "semantic_hash": "24991fdce1b9489f0ade80fb17217470"
+  },
+  "backend/src/main/java/com/neosoft/poc/quality/QualityStep.java": {
+    "mtime": 1796639707.7994516,
+    "seen": 1796655535.2890556,
+    "ast_hash": "c668f5f21555780b3b7890e15c4cb63c",
+    "semantic_hash": "c668f5f21555780b3b7890e15c4cb63c"
+  },
+  "backend/src/main/java/com/neosoft/poc/quality/RefactoringDiff.java": {
+    "mtime": 1796639707.7994516,
+    "seen": 1796655535.2890556,
+    "ast_hash": "436daea7e28479d3f2429093b6ac98dd",
+    "semantic_hash": "436daea7e28479d3f2429093b6ac98dd"
+  },
+  "backend/src/main/java/com/neosoft/poc/quality/RefactoringStep.java": {
+    "mtime": 1796639707.800452,
+    "seen": 1796655535.2890556,
+    "ast_hash": "b9e61bf8969a29a29d5b3661f81757af",
+    "semantic_hash": "b9e61bf8969a29a29d5b3661f81757af"
+  },
+  "backend/src/main/java/com/neosoft/poc/report/ReportController.java": {
+    "mtime": 1796652361.829487,
+    "seen": 1796655535.2890556,
+    "ast_hash": "ff0f249c28040dd7d99dec3b1b72582c",
+    "semantic_hash": "ff0f249c28040dd7d99dec3b1b72582c"
+  },
+  "backend/src/main/java/com/neosoft/poc/security/ConfigRules.java": {
+    "mtime": 1796639005.7599833,
+    "seen": 1796655535.2890556,
+    "ast_hash": "f415d53bb994dfcfa963734537c27cf6",
+    "semantic_hash": "f415d53bb994dfcfa963734537c27cf6"
+  },
+  "backend/src/main/java/com/neosoft/poc/security/Cvss.java": {
+    "mtime": 1796639005.7599833,
+    "seen": 1796655535.2890556,
+    "ast_hash": "239a4b9f6875f8e3fce1860ddbdce1d2",
+    "semantic_hash": "239a4b9f6875f8e3fce1860ddbdce1d2"
+  },
+  "backend/src/main/java/com/neosoft/poc/security/JavaRules.java": {
+    "mtime": 1796639005.7599833,
+    "seen": 1796655535.2890556,
+    "ast_hash": "ba77f3b2ec3d0e8de2ec7eccac53c60b",
+    "semantic_hash": "ba77f3b2ec3d0e8de2ec7eccac53c60b"
+  },
+  "backend/src/main/java/com/neosoft/poc/security/Masking.java": {
+    "mtime": 1796639005.7615638,
+    "seen": 1796655535.2890556,
+    "ast_hash": "fc15cfac57cb585be2eceea89b24d366",
+    "semantic_hash": "fc15cfac57cb585be2eceea89b24d366"
+  },
+  "backend/src/main/java/com/neosoft/poc/security/ScanFinding.java": {
+    "mtime": 1796639005.7625673,
+    "seen": 1796655535.2890556,
+    "ast_hash": "6c556b6c9c10fd70331509a32fd81748",
+    "semantic_hash": "6c556b6c9c10fd70331509a32fd81748"
+  },
+  "backend/src/main/java/com/neosoft/poc/security/SecretRules.java": {
+    "mtime": 1796639005.7625673,
+    "seen": 1796655535.2890556,
+    "ast_hash": "35a3b4dc7542d8a9f92c217f1791eb59",
+    "semantic_hash": "35a3b4dc7542d8a9f92c217f1791eb59"
+  },
+  "backend/src/main/java/com/neosoft/poc/security/SecurityController.java": {
+    "mtime": 1796639005.7625673,
+    "seen": 1796655535.2890556,
+    "ast_hash": "15f5c9777a96565824cd4461ce53856a",
+    "semantic_hash": "15f5c9777a96565824cd4461ce53856a"
+  },
+  "backend/src/main/java/com/neosoft/poc/security/SecurityQualificationStep.java": {
+    "mtime": 1796639005.7635667,
+    "seen": 1796655535.2890556,
+    "ast_hash": "07ce435c92cd6a1d9c0f9bf6031e733f",
+    "semantic_hash": "07ce435c92cd6a1d9c0f9bf6031e733f"
+  },
+  "backend/src/main/java/com/neosoft/poc/security/SecurityReportService.java": {
+    "mtime": 1796639005.7635667,
+    "seen": 1796655535.2890556,
+    "ast_hash": "6391027dd316ed15ecdc48762bc52b94",
+    "semantic_hash": "6391027dd316ed15ecdc48762bc52b94"
+  },
+  "backend/src/main/java/com/neosoft/poc/security/SecurityScanStep.java": {
+    "mtime": 1796639005.7646134,
+    "seen": 1796655535.2890556,
+    "ast_hash": "bdd2f6fbc44cd67f0eb1ca8ec3a6467e",
+    "semantic_hash": "bdd2f6fbc44cd67f0eb1ca8ec3a6467e"
+  },
+  "backend/src/main/java/com/neosoft/poc/security/SecuritySummaryStep.java": {
+    "mtime": 1796639005.7646134,
+    "seen": 1796655535.2890556,
+    "ast_hash": "440d942b52a1ec13e0631c793535e2c4",
+    "semantic_hash": "440d942b52a1ec13e0631c793535e2c4"
+  },
+  "backend/src/main/java/com/neosoft/poc/security/VulnerableDependenciesStep.java": {
+    "mtime": 1796639005.7656136,
+    "seen": 1796655535.2890556,
+    "ast_hash": "0e503f60c5d48cbb201af9e7ada4043a",
+    "semantic_hash": "0e503f60c5d48cbb201af9e7ada4043a"
+  },
+  "backend/src/main/java/com/neosoft/poc/uml/MermaidRenderer.java": {
+    "mtime": 1796638723.798733,
+    "seen": 1796655535.2890556,
+    "ast_hash": "f98b5196218663a9f9c8c999cb9e11cb",
+    "semantic_hash": "f98b5196218663a9f9c8c999cb9e11cb"
+  },
+  "backend/src/main/java/com/neosoft/poc/uml/UmlController.java": {
+    "mtime": 1796638723.798733,
+    "seen": 1796655535.2890556,
+    "ast_hash": "0872cdebf9c4bace343a72b3f1b341b6",
+    "semantic_hash": "0872cdebf9c4bace343a72b3f1b341b6"
+  },
+  "backend/src/main/java/com/neosoft/poc/web/SpaForwardController.java": {
+    "mtime": 1796652361.8304875,
+    "seen": 1796655535.2890556,
+    "ast_hash": "7938918b0c4a62d4e900f60afae6ad4a",
+    "semantic_hash": "7938918b0c4a62d4e900f60afae6ad4a"
+  },
+  "backend/src/main/resources/schema-chat.sql": {
+    "mtime": 1796639545.9326177,
+    "seen": 1796655535.2890556,
+    "ast_hash": "5589360404710d40e62309159deda338",
+    "semantic_hash": "5589360404710d40e62309159deda338"
+  },
+  "backend/src/main/resources/schema-ingest.sql": {
+    "mtime": 1796637629.9107795,
+    "seen": 1796655535.2890556,
+    "ast_hash": "1b28262bf77c08ed6c0f12ed4a65d127",
+    "semantic_hash": "1b28262bf77c08ed6c0f12ed4a65d127"
+  },
+  "backend/src/main/resources/schema-inventory.sql": {
+    "mtime": 1796638419.62872,
+    "seen": 1796655535.2890556,
+    "ast_hash": "69c4da427e61ea95a39517888e53afec",
+    "semantic_hash": "69c4da427e61ea95a39517888e53afec"
+  },
+  "backend/src/main/resources/schema-java.sql": {
+    "mtime": 1796638723.798733,
+    "seen": 1796655535.2890556,
+    "ast_hash": "31f5ad9d5ca39533be086bb5cbc14161",
+    "semantic_hash": "31f5ad9d5ca39533be086bb5cbc14161"
+  },
+  "backend/src/main/resources/schema.sql": {
+    "mtime": 1796637510.7675848,
+    "seen": 1796655535.2890556,
+    "ast_hash": "ec965a3801cad2ef9d7ac7a3e2b7202c",
+    "semantic_hash": "ec965a3801cad2ef9d7ac7a3e2b7202c"
+  },
+  "backend/src/test/java/com/neosoft/poc/PocApplicationTests.java": {
+    "mtime": 1796636804.0,
+    "seen": 1796655535.2890556,
+    "ast_hash": "0dcd7668e3c1d45411fd4bb48ea22bd0",
+    "semantic_hash": "0dcd7668e3c1d45411fd4bb48ea22bd0"
+  },
+  "backend/src/test/java/com/neosoft/poc/chat/ChatRetrievalEvalTest.java": {
+    "mtime": 1796652361.8329873,
+    "seen": 1796655535.2890556,
+    "ast_hash": "e136925052b0e4e43150f05661f41259",
+    "semantic_hash": "e136925052b0e4e43150f05661f41259"
+  },
+  "backend/src/test/java/com/neosoft/poc/chat/ChatTest.java": {
+    "mtime": 1796639545.9336178,
+    "seen": 1796655535.2890556,
+    "ast_hash": "fe5a70a3b7a454fd828dffe4e82fa4ee",
+    "semantic_hash": "fe5a70a3b7a454fd828dffe4e82fa4ee"
+  },
+  "backend/src/test/java/com/neosoft/poc/common/SecretMaskerTest.java": {
+    "mtime": 1796637510.7685864,
+    "seen": 1796655535.2890556,
+    "ast_hash": "86408c9c9f496fef89f3a811f54b35f7",
+    "semantic_hash": "86408c9c9f496fef89f3a811f54b35f7"
+  },
+  "backend/src/test/java/com/neosoft/poc/demo/BenchTaskTest.java": {
+    "mtime": 1796652361.8344903,
+    "seen": 1796655535.2890556,
+    "ast_hash": "62d1a87a475d3da6d53e42faa7bd0649",
+    "semantic_hash": "62d1a87a475d3da6d53e42faa7bd0649"
+  },
+  "backend/src/test/java/com/neosoft/poc/demo/DemoChatFallbackTest.java": {
+    "mtime": 1796652361.8344903,
+    "seen": 1796655535.2890556,
+    "ast_hash": "d6b69f78b01f8c1b22d378e9e3a05625",
+    "semantic_hash": "d6b69f78b01f8c1b22d378e9e3a05625"
+  },
+  "backend/src/test/java/com/neosoft/poc/github/GithubClientTest.java": {
+    "mtime": 1796637629.9107795,
+    "seen": 1796655535.2890556,
+    "ast_hash": "ec4e6b8d7022670d1c3a5235b2d10174",
+    "semantic_hash": "ec4e6b8d7022670d1c3a5235b2d10174"
+  },
+  "backend/src/test/java/com/neosoft/poc/ingest/ClonerNetworkTest.java": {
+    "mtime": 1796637629.9119165,
+    "seen": 1796655535.2890556,
+    "ast_hash": "1f54fdf132732b87195ab33ee0d7d6ef",
+    "semantic_hash": "1f54fdf132732b87195ab33ee0d7d6ef"
+  },
+  "backend/src/test/java/com/neosoft/poc/ingest/FileEndpointTest.java": {
+    "mtime": 1796637629.9119165,
+    "seen": 1796655535.2890556,
+    "ast_hash": "fbe028bd2f9a16e60179cdb69af8c6da",
+    "semantic_hash": "fbe028bd2f9a16e60179cdb69af8c6da"
+  },
+  "backend/src/test/java/com/neosoft/poc/ingest/FileFilterTest.java": {
+    "mtime": 1796637629.9129162,
+    "seen": 1796655535.2890556,
+    "ast_hash": "4ecb018b3cb1102569de5c2db22e6ca0",
+    "semantic_hash": "4ecb018b3cb1102569de5c2db22e6ca0"
+  },
+  "backend/src/test/java/com/neosoft/poc/inventory/EolCheckerTest.java": {
+    "mtime": 1796638419.6307313,
+    "seen": 1796655535.2890556,
+    "ast_hash": "48051160202c1153d7f1c174f59cc3de",
+    "semantic_hash": "48051160202c1153d7f1c174f59cc3de"
+  },
+  "backend/src/test/java/com/neosoft/poc/inventory/InventoryDbTest.java": {
+    "mtime": 1796638419.6307313,
+    "seen": 1796655535.2890556,
+    "ast_hash": "a2fa722443ba563c9814081997e08146",
+    "semantic_hash": "a2fa722443ba563c9814081997e08146"
+  },
+  "backend/src/test/java/com/neosoft/poc/inventory/RealReposInventoryTest.java": {
+    "mtime": 1796638419.6307313,
+    "seen": 1796655535.2890556,
+    "ast_hash": "29461394efa5c91f5185d35208546fb6",
+    "semantic_hash": "29461394efa5c91f5185d35208546fb6"
+  },
+  "backend/src/test/java/com/neosoft/poc/inventory/StackDetectorTest.java": {
+    "mtime": 1796638419.6307313,
+    "seen": 1796655535.2890556,
+    "ast_hash": "e2f4e247975edd8a29c2e6791c0ab837",
+    "semantic_hash": "e2f4e247975edd8a29c2e6791c0ab837"
+  },
+  "backend/src/test/java/com/neosoft/poc/javaai/ArchitectureRealLlmTest.java": {
+    "mtime": 1796639707.800452,
+    "seen": 1796655535.2890556,
+    "ast_hash": "dff9402db5d36fc3da2dd52335270808",
+    "semantic_hash": "dff9402db5d36fc3da2dd52335270808"
+  },
+  "backend/src/test/java/com/neosoft/poc/javaai/JavaAiTest.java": {
+    "mtime": 1796639707.801452,
+    "seen": 1796655535.2890556,
+    "ast_hash": "a6dc5e92ee46b65f9416ca5ff077ce7e",
+    "semantic_hash": "a6dc5e92ee46b65f9416ca5ff077ce7e"
+  },
+  "backend/src/test/java/com/neosoft/poc/javaai/TestData.java": {
+    "mtime": 1796639707.801452,
+    "seen": 1796655535.2890556,
+    "ast_hash": "7e46f70e4090c88cd62af92a8dd35ac5",
+    "semantic_hash": "7e46f70e4090c88cd62af92a8dd35ac5"
+  },
+  "backend/src/test/java/com/neosoft/poc/javaanalysis/DuplicationDetectorTest.java": {
+    "mtime": 1796638723.798733,
+    "seen": 1796655535.2890556,
+    "ast_hash": "3f261897c517c2ae93a5b7a157944df4",
+    "semantic_hash": "3f261897c517c2ae93a5b7a157944df4"
+  },
+  "backend/src/test/java/com/neosoft/poc/javaanalysis/GraphAlgorithmsTest.java": {
+    "mtime": 1796638723.8003967,
+    "seen": 1796655535.2890556,
+    "ast_hash": "4f7f774a53d4ff3c8fe14acc5367e5c9",
+    "semantic_hash": "4f7f774a53d4ff3c8fe14acc5367e5c9"
+  },
+  "backend/src/test/java/com/neosoft/poc/javaanalysis/JavaApiTest.java": {
+    "mtime": 1796638723.8009083,
+    "seen": 1796655535.2890556,
+    "ast_hash": "3feed68f2aca0795a98a1fc086559ff8",
+    "semantic_hash": "3feed68f2aca0795a98a1fc086559ff8"
+  },
+  "backend/src/test/java/com/neosoft/poc/javaanalysis/JavaGroundTruthTest.java": {
+    "mtime": 1796652361.8364987,
+    "seen": 1796655535.2890556,
+    "ast_hash": "d4e767c8d87acf64f335541941e7e5a3",
+    "semantic_hash": "d4e767c8d87acf64f335541941e7e5a3"
+  },
+  "backend/src/test/java/com/neosoft/poc/javaanalysis/JavaSourceParserTest.java": {
+    "mtime": 1796638723.8009083,
+    "seen": 1796655535.2890556,
+    "ast_hash": "8a5cd4d20845b43a94d13c096e7ee761",
+    "semantic_hash": "8a5cd4d20845b43a94d13c096e7ee761"
+  },
+  "backend/src/test/java/com/neosoft/poc/javaanalysis/JavaTestSupport.java": {
+    "mtime": 1796638723.801877,
+    "seen": 1796655535.2890556,
+    "ast_hash": "515f6500d45c82a88ef7b8e4680ba03b",
+    "semantic_hash": "515f6500d45c82a88ef7b8e4680ba03b"
+  },
+  "backend/src/test/java/com/neosoft/poc/javaanalysis/MiniProject.java": {
+    "mtime": 1796638723.801877,
+    "seen": 1796655535.2890556,
+    "ast_hash": "ed3e6011760741fab0582d18e4349764",
+    "semantic_hash": "ed3e6011760741fab0582d18e4349764"
+  },
+  "backend/src/test/java/com/neosoft/poc/llm/HealthTest.java": {
+    "mtime": 1796637510.7685864,
+    "seen": 1796655535.2890556,
+    "ast_hash": "9f834677082213fd5355f6821c497ae6",
+    "semantic_hash": "9f834677082213fd5355f6821c497ae6"
+  },
+  "backend/src/test/java/com/neosoft/poc/llm/LlmClientTest.java": {
+    "mtime": 1796637510.7685864,
+    "seen": 1796655535.2890556,
+    "ast_hash": "2830bb3d459a99d8ed10777783ec5e11",
+    "semantic_hash": "2830bb3d459a99d8ed10777783ec5e11"
+  },
+  "backend/src/test/java/com/neosoft/poc/llm/TokenBudgetTest.java": {
+    "mtime": 1796637510.7697737,
+    "seen": 1796655535.2890556,
+    "ast_hash": "82d1ee76c9879ed20cdd61557ee2a792",
+    "semantic_hash": "82d1ee76c9879ed20cdd61557ee2a792"
+  },
+  "backend/src/test/java/com/neosoft/poc/pipeline/PipelineServiceTest.java": {
+    "mtime": 1796637629.9134243,
+    "seen": 1796655535.2890556,
+    "ast_hash": "4998e08038420929ae7a236c8a87bfa8",
+    "semantic_hash": "4998e08038420929ae7a236c8a87bfa8"
+  },
+  "backend/src/test/java/com/neosoft/poc/quality/QualityRealReposTest.java": {
+    "mtime": 1796652361.8380032,
+    "seen": 1796655535.2890556,
+    "ast_hash": "ebc34493ccbcbf2150328a620a9d5104",
+    "semantic_hash": "ebc34493ccbcbf2150328a620a9d5104"
+  },
+  "backend/src/test/java/com/neosoft/poc/quality/QualityTest.java": {
+    "mtime": 1796639707.802452,
+    "seen": 1796655535.2890556,
+    "ast_hash": "b0b9258e3e9ae99fefc45fe6adc4f720",
+    "semantic_hash": "b0b9258e3e9ae99fefc45fe6adc4f720"
+  },
+  "backend/src/test/java/com/neosoft/poc/report/ReportTest.java": {
+    "mtime": 1796652361.8390033,
+    "seen": 1796655535.2890556,
+    "ast_hash": "dd605147f7763c63e5d5519f553d37ef",
+    "semantic_hash": "dd605147f7763c63e5d5519f553d37ef"
+  },
+  "backend/src/test/java/com/neosoft/poc/security/OsvLiveTest.java": {
+    "mtime": 1796639005.7656136,
+    "seen": 1796655535.2890556,
+    "ast_hash": "f792772784116cc9f79549828c6b73d4",
+    "semantic_hash": "f792772784116cc9f79549828c6b73d4"
+  },
+  "backend/src/test/java/com/neosoft/poc/security/OsvTest.java": {
+    "mtime": 1796639005.7666132,
+    "seen": 1796655535.2890556,
+    "ast_hash": "272acc7cb0b3b30a84b474f93e5d8781",
+    "semantic_hash": "272acc7cb0b3b30a84b474f93e5d8781"
+  },
+  "backend/src/test/java/com/neosoft/poc/security/RealReposScanTest.java": {
+    "mtime": 1796652361.8400042,
+    "seen": 1796655535.2890556,
+    "ast_hash": "af6848227e6afa306b1afd9d3b198a98",
+    "semantic_hash": "af6848227e6afa306b1afd9d3b198a98"
+  },
+  "backend/src/test/java/com/neosoft/poc/security/SecurityReportTest.java": {
+    "mtime": 1796639005.7666132,
+    "seen": 1796655535.2890556,
+    "ast_hash": "79eb5825c908ad1d7577e543d7792a77",
+    "semantic_hash": "79eb5825c908ad1d7577e543d7792a77"
+  },
+  "backend/src/test/java/com/neosoft/poc/security/SecurityScanTest.java": {
+    "mtime": 1796639005.7676575,
+    "seen": 1796655535.2890556,
+    "ast_hash": "ac0740b43b95b5d504ab4b545d0e7531",
+    "semantic_hash": "ac0740b43b95b5d504ab4b545d0e7531"
+  },
+  "backend/src/test/java/com/neosoft/poc/uml/MermaidRendererTest.java": {
+    "mtime": 1796638723.8029864,
+    "seen": 1796655535.2890556,
+    "ast_hash": "b5c05cf5084136a41710b49dd84c3970",
+    "semantic_hash": "b5c05cf5084136a41710b49dd84c3970"
+  },
+  "backend/src/test/java/com/neosoft/poc/web/SpaForwardTest.java": {
+    "mtime": 1796652361.8410034,
+    "seen": 1796655535.2890556,
+    "ast_hash": "6857a16265b7a04e83d4c8550f7b9199",
+    "semantic_hash": "6857a16265b7a04e83d4c8550f7b9199"
+  },
+  "demo/chat-answers.json": {
+    "mtime": 1796652361.8435106,
+    "seen": 1796655535.2890556,
+    "ast_hash": "35d0e0b801444bb1f4c2115720f8e4f6",
+    "semantic_hash": "35d0e0b801444bb1f4c2115720f8e4f6"
+  },
+  "eval/ground_truth/bankflow-planted.json": {
+    "mtime": 1796637499.7024858,
+    "seen": 1796655535.2890556,
+    "ast_hash": "7c7fab05746c25a5935ae363b54c1f74",
+    "semantic_hash": "7c7fab05746c25a5935ae363b54c1f74"
+  },
+  "eval/ground_truth/bankflow.json": {
+    "mtime": 1796637499.7034857,
+    "seen": 1796655535.2890556,
+    "ast_hash": "17ae162b6f2c73882b71e22234c4a056",
+    "semantic_hash": "17ae162b6f2c73882b71e22234c4a056"
+  },
+  "eval/ground_truth/ecommerce.json": {
+    "mtime": 1796637499.7044897,
+    "seen": 1796655535.2890556,
+    "ast_hash": "de6ed416dfacb0fc08d30d5d6693241b",
+    "semantic_hash": "de6ed416dfacb0fc08d30d5d6693241b"
+  },
+  "eval/ground_truth/questions.json": {
+    "mtime": 1796637499.7049925,
+    "seen": 1796655535.2890556,
+    "ast_hash": "a3e8efeae485e179d14f4768b5edff9b",
+    "semantic_hash": "a3e8efeae485e179d14f4768b5edff9b"
+  },
+  "frontend/angular.json": {
+    "mtime": 1796639464.514381,
+    "seen": 1796655535.2890556,
+    "ast_hash": "643ab2ff8a27a3156d0d5b40e4eb9b49",
+    "semantic_hash": "643ab2ff8a27a3156d0d5b40e4eb9b49"
+  },
+  "frontend/package.json": {
+    "mtime": 1796636891.6180563,
+    "seen": 1796655535.2890556,
+    "ast_hash": "201d20c96f6951e65ccabfe233d92b29",
+    "semantic_hash": "201d20c96f6951e65ccabfe233d92b29"
+  },
+  "frontend/proxy.conf.json": {
+    "mtime": 1796636891.6007242,
+    "seen": 1796655535.2890556,
+    "ast_hash": "162a3c7a33176b6343991e83fb6398cc",
+    "semantic_hash": "162a3c7a33176b6343991e83fb6398cc"
+  },
+  "frontend/src/app/app.config.ts": {
+    "mtime": 1796639464.514381,
+    "seen": 1796655535.2890556,
+    "ast_hash": "648e340fd58bef3a14c69e6afba9c3a3",
+    "semantic_hash": "648e340fd58bef3a14c69e6afba9c3a3"
+  },
+  "frontend/src/app/app.routes.ts": {
+    "mtime": 1796639464.51538,
+    "seen": 1796655535.2890556,
+    "ast_hash": "b9eeca195643b79f6f150e197770609b",
+    "semantic_hash": "b9eeca195643b79f6f150e197770609b"
+  },
+  "frontend/src/app/app.ts": {
+    "mtime": 1796639464.51538,
+    "seen": 1796655535.2890556,
+    "ast_hash": "87e6dd66f1aabd35655e80db7202a75b",
+    "semantic_hash": "87e6dd66f1aabd35655e80db7202a75b"
+  },
+  "frontend/src/app/chat/chat-panel.ts": {
+    "mtime": 1796639464.5168834,
+    "seen": 1796655535.2890556,
+    "ast_hash": "b273a241e065b2d8bc5861859a4741f2",
+    "semantic_hash": "b273a241e065b2d8bc5861859a4741f2"
+  },
+  "frontend/src/app/core/api.service.ts": {
+    "mtime": 1796639464.5175052,
+    "seen": 1796655535.2890556,
+    "ast_hash": "0029f487a72409d6ef61617940b56187",
+    "semantic_hash": "0029f487a72409d6ef61617940b56187"
+  },
+  "frontend/src/app/core/errors.ts": {
+    "mtime": 1796639464.5175052,
+    "seen": 1796655535.2890556,
+    "ast_hash": "bea5477a2c26ed37c6a6462ab8ab124c",
+    "semantic_hash": "bea5477a2c26ed37c6a6462ab8ab124c"
+  },
+  "frontend/src/app/core/models.ts": {
+    "mtime": 1796639464.5175052,
+    "seen": 1796655535.2890556,
+    "ast_hash": "35f4fbe68e452fbc708f4c661466fd22",
+    "semantic_hash": "35f4fbe68e452fbc708f4c661466fd22"
+  },
+  "frontend/src/app/core/util.spec.ts": {
+    "mtime": 1796639464.5190458,
+    "seen": 1796655535.2890556,
+    "ast_hash": "4acb65831a004c5fc3ddfb0a7514d5d3",
+    "semantic_hash": "4acb65831a004c5fc3ddfb0a7514d5d3"
+  },
+  "frontend/src/app/core/util.ts": {
+    "mtime": 1796639464.5190458,
+    "seen": 1796655535.2890556,
+    "ast_hash": "22c91988d61519ef59e7a99027a21ad6",
+    "semantic_hash": "22c91988d61519ef59e7a99027a21ad6"
+  },
+  "frontend/src/app/pages/analysis/analysis.ts": {
+    "mtime": 1796639464.5200524,
+    "seen": 1796655535.2890556,
+    "ast_hash": "16e99d941780908c9676da393d865412",
+    "semantic_hash": "16e99d941780908c9676da393d865412"
+  },
+  "frontend/src/app/pages/analysis/architecture-tab.ts": {
+    "mtime": 1796639464.5210514,
+    "seen": 1796655535.2890556,
+    "ast_hash": "638774ab465b87e3a5976f2a138b237e",
+    "semantic_hash": "638774ab465b87e3a5976f2a138b237e"
+  },
+  "frontend/src/app/pages/analysis/calls-tab.ts": {
+    "mtime": 1796639464.5210514,
+    "seen": 1796655535.2890556,
+    "ast_hash": "daba144d9ba4d01780c0403d81bc8e0e",
+    "semantic_hash": "daba144d9ba4d01780c0403d81bc8e0e"
+  },
+  "frontend/src/app/pages/analysis/code-tab.ts": {
+    "mtime": 1796639464.5220516,
+    "seen": 1796655535.2890556,
+    "ast_hash": "39b2733ce5950eb8b90b9d8994670039",
+    "semantic_hash": "39b2733ce5950eb8b90b9d8994670039"
+  },
+  "frontend/src/app/pages/analysis/overview-tab.ts": {
+    "mtime": 1796639464.5220516,
+    "seen": 1796655535.2890556,
+    "ast_hash": "0d9abdf33affe5cf0e71f749402e7963",
+    "semantic_hash": "0d9abdf33affe5cf0e71f749402e7963"
+  },
+  "frontend/src/app/pages/analysis/quality-tab.ts": {
+    "mtime": 1796639464.5230508,
+    "seen": 1796655535.2890556,
+    "ast_hash": "c087e71fd5501eaf84e4ff6a8046f847",
+    "semantic_hash": "c087e71fd5501eaf84e4ff6a8046f847"
+  },
+  "frontend/src/app/pages/analysis/security-tab.ts": {
+    "mtime": 1796639464.5230508,
+    "seen": 1796655535.2890556,
+    "ast_hash": "0582031a6b99a35c6c717991a4db19f0",
+    "semantic_hash": "0582031a6b99a35c6c717991a4db19f0"
+  },
+  "frontend/src/app/pages/catalog.ts": {
+    "mtime": 1796639464.524052,
+    "seen": 1796655535.2890556,
+    "ast_hash": "0b8ed624e0f226f0e599240c06d573c2",
+    "semantic_hash": "0b8ed624e0f226f0e599240c06d573c2"
+  },
+  "frontend/src/app/pages/dashboard.ts": {
+    "mtime": 1796639464.525051,
+    "seen": 1796655535.2890556,
+    "ast_hash": "8926bd9ba51837948ff2ca32614cfa6f",
+    "semantic_hash": "8926bd9ba51837948ff2ca32614cfa6f"
+  },
+  "frontend/src/app/pages/map.ts": {
+    "mtime": 1796639464.525051,
+    "seen": 1796655535.2890556,
+    "ast_hash": "d4f36c95bec58bc54d5217c13106f583",
+    "semantic_hash": "d4f36c95bec58bc54d5217c13106f583"
+  },
+  "frontend/src/app/pages/repos.ts": {
+    "mtime": 1796639464.525051,
+    "seen": 1796655535.2890556,
+    "ast_hash": "7cb879fc01ae91aa6759d9ee97918d7f",
+    "semantic_hash": "7cb879fc01ae91aa6759d9ee97918d7f"
+  },
+  "frontend/src/app/shared/diff.ts": {
+    "mtime": 1796639464.5261645,
+    "seen": 1796655535.2890556,
+    "ast_hash": "afef68fd5b9089b22f2a8d5e49101561",
+    "semantic_hash": "afef68fd5b9089b22f2a8d5e49101561"
+  },
+  "frontend/src/app/shared/mermaid-diagram.ts": {
+    "mtime": 1796652936.074,
+    "seen": 1796655535.2890556,
+    "ast_hash": "2044864644033d36883a1c10bf2684a6",
+    "semantic_hash": "2044864644033d36883a1c10bf2684a6"
+  },
+  "frontend/src/app/shared/src-link.ts": {
+    "mtime": 1796639464.5276697,
+    "seen": 1796655535.2890556,
+    "ast_hash": "ee42eb1da7a6f96351d069431d5e4251",
+    "semantic_hash": "ee42eb1da7a6f96351d069431d5e4251"
+  },
+  "frontend/src/main.ts": {
+    "mtime": 1796636852.930885,
+    "seen": 1796655535.2890556,
+    "ast_hash": "1289536d6d8f94242a4ffc598d094633",
+    "semantic_hash": "1289536d6d8f94242a4ffc598d094633"
+  },
+  "frontend/tsconfig.app.json": {
+    "mtime": 1796636852.929993,
+    "seen": 1796655535.2890556,
+    "ast_hash": "e36d55dc3a81c35d0328a257103d6d3d",
+    "semantic_hash": "e36d55dc3a81c35d0328a257103d6d3d"
+  },
+  "frontend/tsconfig.json": {
+    "mtime": 1796636852.9279096,
+    "seen": 1796655535.2890556,
+    "ast_hash": "53bc94dc8fdca030fe291132353484a9",
+    "semantic_hash": "53bc94dc8fdca030fe291132353484a9"
+  },
+  "frontend/tsconfig.spec.json": {
+    "mtime": 1796636852.929993,
+    "seen": 1796655535.2890556,
+    "ast_hash": "9e61a5663cdfef3c963a3595ac1a7813",
+    "semantic_hash": "9e61a5663cdfef3c963a3595ac1a7813"
+  },
+  "README.md": {
+    "mtime": 1796652131.9666781,
+    "seen": 1796655535.2890556,
+    "ast_hash": "7e50318cab46656f9518b50705c6e9de",
+    "semantic_hash": "7e50318cab46656f9518b50705c6e9de"
+  },
+  "demo/README.md": {
+    "mtime": 1796652361.8425114,
+    "seen": 1796655535.2890556,
+    "ast_hash": "59dce7b2fc57d67d9c801ef05197b717",
+    "semantic_hash": "59dce7b2fc57d67d9c801ef05197b717"
+  },
+  "docs/architecture.md": {
+    "mtime": 1796652131.9681835,
+    "seen": 1796655535.2890556,
+    "ast_hash": "782d0c8765c82e700fd3ef2da067a44d",
+    "semantic_hash": "782d0c8765c82e700fd3ef2da067a44d"
+  },
+  "docs/checklist-demo-securite.md": {
+    "mtime": 1796652131.9691825,
+    "seen": 1796655535.2890556,
+    "ast_hash": "e640caa504e4c175dfa5e8af6b4ab27e",
+    "semantic_hash": "e640caa504e4c175dfa5e8af6b4ab27e"
+  },
+  "docs/demo-scenario.md": {
+    "mtime": 1796652131.9696825,
+    "seen": 1796655535.2890556,
+    "ast_hash": "7efded48ca570516f615b7df0cc04654",
+    "semantic_hash": "7efded48ca570516f615b7df0cc04654"
+  },
+  "docs/presentation.md": {
+    "mtime": 1796652131.9706836,
+    "seen": 1796655535.2890556,
+    "ast_hash": "d4df2a08121cdca407b4b3a43a56bb13",
+    "semantic_hash": "d4df2a08121cdca407b4b3a43a56bb13"
+  },
+  "docs/rapport-resultats.md": {
+    "mtime": 1796652131.971684,
+    "seen": 1796655535.2890556,
+    "ast_hash": "4b29f74ce8e87354634f2a6376a457a4",
+    "semantic_hash": "4b29f74ce8e87354634f2a6376a457a4"
+  },
+  "eval/README.md": {
+    "mtime": 1796637499.7024858,
+    "seen": 1796655535.2890556,
+    "ast_hash": "ad2dbe2d4e7564ee02bdf15f508fc634",
+    "semantic_hash": "ad2dbe2d4e7564ee02bdf15f508fc634"
+  },
+  "eval/results/bench-2026-12-07.md": {
+    "mtime": 1796652717.8989236,
+    "seen": 1796655535.2890556,
+    "ast_hash": "5bc1462656c2835edc759bc82fb04a0d",
+    "semantic_hash": "5bc1462656c2835edc759bc82fb04a0d"
+  },
+  "eval/results/chat-retrieval.md": {
+    "mtime": 1796639741.0134356,
+    "seen": 1796655535.2890556,
+    "ast_hash": "abdcb3d45d3701fb5ee68fb1fb815396",
+    "semantic_hash": "abdcb3d45d3701fb5ee68fb1fb815396"
+  },
+  "eval/results/java-parsing.md": {
+    "mtime": 1796639741.0134356,
+    "seen": 1796655535.2890556,
+    "ast_hash": "a58111fd2e82904b1e55cba02858907d",
+    "semantic_hash": "a58111fd2e82904b1e55cba02858907d"
+  },
+  "eval/results/quality.md": {
+    "mtime": 1796639741.0134356,
+    "seen": 1796655535.2890556,
+    "ast_hash": "49a9d8a45de5a568783b19a11b55a0e0",
+    "semantic_hash": "49a9d8a45de5a568783b19a11b55a0e0"
+  },
+  "eval/results/security-scan.md": {
+    "mtime": 1796639741.0144353,
+    "seen": 1796655535.2890556,
+    "ast_hash": "7bbca3361a27de077194fbcda3354ccd",
+    "semantic_hash": "7bbca3361a27de077194fbcda3354ccd"
+  },
+  "frontend/README.md": {
+    "mtime": 1796636852.9279096,
+    "seen": 1796655535.2890556,
+    "ast_hash": "0341a57841945af95db1c8fab41fc84d",
+    "semantic_hash": "0341a57841945af95db1c8fab41fc84d"
+  },
+  "frontend/src/index.html": {
+    "mtime": 1796639464.5276697,
+    "seen": 1796655535.2890556,
+    "ast_hash": "a9e53bce8654449bb41224bf24798dae",
+    "semantic_hash": "a9e53bce8654449bb41224bf24798dae"
   }
 }

@@ -13,7 +13,7 @@ Qwen est branché : modèle Qwen3.8-27B-FP8 (id API `standard`), endpoint Neosof
 | S4 | 20 questions de référence | ≥ 15/20 correctes et sourcées | 18/20 réponses sourcées ; source attendue retrouvée 13/18 ; 2/2 « non trouvé » corrects ; 0 erreur. Questions manquées : Q04, Q06, Q10, Q15, Q16. Résultats jugés satisfaisants par le développeur à la relecture du 8 décembre 2026 | atteint |
 | S5 | Temps d'analyse complet d'`ecommerce` | < 10 min | Analyse 16 (`ecommerce`) : 76,1 s. Les durées des analyses 12 (937,9 s) et 13 (1 223,2 s) viennent d'anciennes analyses stockées et ne sont pas comparables | atteint |
 | S6 | Coût / tokens par analyse | chiffre mesuré et affiché | Voir le tableau ci-dessous (journal `llm_calls`, `/api/llm/stats`) | atteint |
-| S7 | Démo de bout en bout, 3 répétitions réussies | 3 réussies | Répétitions à faire | à faire |
+| S7 | Démo de bout en bout, 3 répétitions réussies | 3 réussies | Répétitions non faites | non réalisé (choix du développeur) |
 
 Coût IA par analyse (banc du 8 décembre 2026) :
 
@@ -51,14 +51,13 @@ Autres mesures : qualité déterministe `bankflow` 1 LONG_METHOD, 2 HIGH_COUPLIN
 - Politique Neosoft sur l'envoi de code au modèle (R7) : non confirmée ; POC limité aux dépôts du compte `AnthonyPereira`.
 - Secrets réels dans le dépôt public `ecommerce` (R6) : à changer côté infrastructure avant toute présentation (`docs/checklist-demo-securite.md`).
 
-## Recommandation : go pour la démo, sous réserve des répétitions
+## Recommandation : go pour la démo
 
-**Go pour la démo**, sous réserve des trois répétitions chronométrées (S7), qui restent à faire. Avec Qwen, S2, S4, S5 et S6 sont atteints, S1 l'est sur les dépôts publics, et S3 détecte 8/8 failles plantées ; le développeur a jugé les résultats S3 et S4 satisfaisants le 8 décembre 2026.
+**Go pour la démo.** Les répétitions chronométrées (S7) ne sont pas faites : choix du développeur le 8 décembre 2026. Avec Qwen, S2, S4, S5 et S6 sont atteints, S1 l'est sur les dépôts publics, et S3 détecte 8/8 failles plantées ; le développeur a jugé les résultats S3 et S4 satisfaisants le 8 décembre 2026.
 
 Reste à faire :
 
-1. S7 : trois répétitions chronométrées de la démo.
-2. S3 : si un taux de vrais positifs mesuré est requis, relire les 33 constats `bankflow` à la main.
-3. S1 : analyser les dépôts privés si le périmètre l'exige (`GITHUB_TOKEN`).
+1. S3 : si un taux de vrais positifs mesuré est requis, relire les 33 constats `bankflow` à la main.
+2. S1 : analyser les dépôts privés si le périmètre l'exige (`GITHUB_TOKEN`).
 
-**No go** si les répétitions échouent de façon répétée, ou si Neosoft n'autorise pas l'envoi du code au modèle.
+**No go** si Neosoft n'autorise pas l'envoi du code au modèle.
