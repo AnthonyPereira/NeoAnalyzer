@@ -22,7 +22,7 @@ Langue : documentation, UI, messages et commentaires en **français**. Code (nom
 - Stockage : SQLite (`sqlite-jdbc` + `JdbcTemplate`, FTS5 pour la recherche du chat) + clones locaux dans `workspace/` (ignoré par git), clonage via JGit.
 - HTTP sortant (GitHub, LLM, OSV.dev) : `RestClient` de Spring.
 - Front : **Angular** (standalone components) dans `frontend/`, diagrammes **Mermaid.js** (+ `svg-pan-zoom`), coloration avec highlight.js. En dev : `ng serve` avec proxy vers le backend ; pour la démo : build copié dans les ressources statiques de Spring Boot.
-- LLM : **Qwen hébergé par Neosoft**, via un endpoint compatible API OpenAI (à confirmer, story E0-01).
+- LLM : **Qwen hébergé par Neosoft** : modèle `Qwen3.8-27B-FP8`, id API `standard`, endpoint compatible API OpenAI avec JSON mode (vérifié le 8 décembre 2026, story E0-01). Fenêtre de contexte, quotas et conservation du code : à confirmer.
 - Vulnérabilités des dépendances : API publique OSV.dev.
 - Tests : JUnit 5 (modèle simulé par `MockRestServiceServer`) ; Angular : tests unitaires par défaut du CLI.
 
@@ -90,4 +90,4 @@ Seul le Java est analysé en profondeur. Les autres langages sont limités à l'
 - Respecter la Definition of Done (`BACKLOG.md` §9) : vérification sur un dépôt réel, schémas validés, sources affichées, aucun secret, tokens tracés, README à jour.
 - Garder le code simple : c'est un POC. Pas d'abstraction tant qu'il n'y a pas un deuxième cas d'usage réel.
 - Hors périmètre (ne pas implémenter sans demande) : GitLab/Bitbucket, Jira/Confluence, DAST, multi-utilisateur, application automatique de correctifs.
-- Questions encore ouvertes sur Qwen (modèle exact, contexte, JSON mode, embeddings) : voir `BACKLOG.md` §8. Ne pas présumer des réponses. Garder ces valeurs configurables.
+- Questions encore ouvertes sur Qwen (fenêtre de contexte, quotas, conservation du code) : voir `BACKLOG.md` §8. Ne pas présumer des réponses. Garder ces valeurs configurables.

@@ -489,6 +489,12 @@ Durée estimée : **5 à 6 semaines** à 1 développeur assisté par IA ; **3 à
 5. Le code envoyé est-il journalisé ou conservé côté serveur ?
 6. Qui valide l'utilisation de dépôts de collègues ou de l'entreprise par la suite ?
 
+**Réponses obtenues (8 décembre 2026) :**
+1. Modèle `Qwen3.8-27B-FP8` servi par vLLM, id API `standard` (`LLM_MODEL=standard`). Variantes listées, non testées : `standard-high-qwen-3-8`, `standard-max-qwen-3-8`. Fenêtre de contexte : à confirmer.
+2. Oui : endpoint compatible API OpenAI (`/models`, `/chat/completions`) ; JSON mode (`response_format: json_object`) vérifié. *Function calling* non testé.
+3. Aucun modèle d'embeddings listé : recherche plein texte seule (FTS5).
+4. à 6. Sans réponse à ce jour.
+
 ---
 
 ## 9. Definition of Ready / Definition of Done
