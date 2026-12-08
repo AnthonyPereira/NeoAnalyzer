@@ -13,7 +13,7 @@ Qwen est branché : modèle Qwen3.8-27B-FP8 (id API `standard`), endpoint Neosof
 | S4 | 20 questions de référence | ≥ 15/20 correctes et sourcées | 18/20 réponses sourcées ; source attendue retrouvée 13/18 ; 2/2 « non trouvé » corrects ; 0 erreur. Questions manquées : Q04, Q06, Q10, Q15, Q16. Résultats jugés satisfaisants par le développeur à la relecture du 8 décembre 2026 | atteint |
 | S5 | Temps d'analyse complet d'`ecommerce` | < 10 min | Analyse 16 (`ecommerce`) : 76,1 s. Les durées des analyses 12 (937,9 s) et 13 (1 223,2 s) viennent d'anciennes analyses stockées et ne sont pas comparables | atteint |
 | S6 | Coût / tokens par analyse | chiffre mesuré et affiché | Voir le tableau ci-dessous (journal `llm_calls`, `/api/llm/stats`) | atteint |
-| S7 | Démo de bout en bout, 3 répétitions réussies | 3 réussies | Répétitions non faites (choix du développeur, 8 décembre 2026) | non mesuré |
+| S7 | Démo de bout en bout, 3 répétitions réussies | 3 réussies | Répétitions non faites | non réalisé (choix du développeur) |
 
 Coût IA par analyse (banc du 8 décembre 2026) :
 

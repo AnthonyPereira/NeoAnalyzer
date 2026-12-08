@@ -109,7 +109,7 @@ Scénario détaillé : `docs/demo-scenario.md`
 | Chat sourcé (S4) | 18/20 réponses sourcées, 13/18 avec la source attendue, 2/2 « non trouvé » corrects, 0 erreur ; jugé satisfaisant (8 décembre 2026) |
 | Durée d'analyse `ecommerce` (S5) | 76,1 s (cible < 10 min) |
 | Tokens par analyse (S6) | `ecommerce` (analyse 16) : 31 appels, 30396 en entrée + 9389 en sortie ; détail dans `docs/rapport-resultats.md` |
-| 3 répétitions de démo (S7) | non faites (choix du développeur) |
+| 3 répétitions de démo (S7) | non réalisé (choix du développeur) |
 
 ---
 
