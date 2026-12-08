@@ -12,7 +12,7 @@ Dépôts : `ecommerce` (architecture, qualité), `bankflow-security-demo` (branc
 4. `demo/chat-answers.json` est livré vide. Si Qwen est disponible : lancer une fois le chat avec `POC_DEMO_RECORD=true` et poser les questions de l'étape 5 pour enregistrer `demo/chat-answers.json`.
 5. Mettre `POC_DEMO_MODE=true` dans `.env` puis lancer : `cd backend && ./mvnw spring-boot:run`.
 6. Dérouler `docs/checklist-demo-securite.md` (aucun secret réel à l'écran).
-7. Répétition chronométrée (critère S7 : 3 répétitions réussies, non faites à ce jour).
+7. Répétition chronométrée (critère S7 : 3 répétitions réussies ; non faites, choix du développeur du 8 décembre 2026).
 
 ## Déroulé
 
