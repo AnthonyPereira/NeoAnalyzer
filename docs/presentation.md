@@ -108,16 +108,8 @@ Scénario détaillé : `docs/demo-scenario.md`
 | Sécurité `bankflow` (S3) | 8/8 failles plantées détectées ; 33 constats, dont 9 qualifiés « vrai positif » par Qwen (jugement de l'IA, pas une revue humaine) ; résultats jugés satisfaisants par le développeur (8 décembre 2026) |
 | Chat sourcé (S4) | 18/20 réponses sourcées, 13/18 avec la source attendue, 2/2 « non trouvé » corrects, 0 erreur ; jugé satisfaisant (8 décembre 2026) |
 | Durée d'analyse `ecommerce` (S5) | 76,1 s (cible < 10 min) |
-| Tokens par analyse (S6) | `ecommerce` : 31 appels, 30396 en entrée + 9389 en sortie ; détail dans `docs/rapport-resultats.md` |
+| Tokens par analyse (S6) | `ecommerce` (analyse 16) : 31 appels, 30396 en entrée + 9389 en sortie ; détail dans `docs/rapport-resultats.md` |
 | 3 répétitions de démo (S7) | à faire |
-
----|---|
-| Taux de vrais positifs des constats (S3) | à mesurer avec Qwen |
-| Exactitude des réponses du chat, 15/20 visés (S4) | à mesurer avec Qwen |
-| Résumé d'architecture jugé fidèle | à mesurer avec Qwen |
-| Coût et volume de tokens par analyse (S6) | à mesurer avec Qwen |
-| Inventaire des 13 dépôts du compte (BACKLOG §3) (S1) | non mesuré : jeton GitHub non configuré, 5 dépôts publics visibles sans token |
-| 3 répétitions de démo (S7) | non faites |
 
 ---
 
