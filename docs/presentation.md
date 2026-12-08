@@ -99,23 +99,24 @@ Scénario détaillé : `docs/demo-scenario.md`
 
 ---
 
-# Résultats : à mesurer avec Qwen
+# Résultats avec Qwen
 
-| Critère | État |
+| Critère | Résultat |
 |---|---|
-| Taux de vrais positifs des constats (S3) | à mesurer avec Qwen |
-| Exactitude des réponses du chat, 15/20 visés (S4) | à mesurer avec Qwen |
-| Résumé d'architecture jugé fidèle | à mesurer avec Qwen |
-| Coût et volume de tokens par analyse (S6) | à mesurer avec Qwen |
-| Inventaire des 13 dépôts du compte (BACKLOG §3) (S1) | non mesuré : jeton GitHub non configuré, 5 dépôts publics visibles sans token |
-| 3 répétitions de démo (S7) | non faites |
+| Inventaire (S1) | stack principale 3/3 correcte ; dépôts publics du compte seulement (privés laissés de côté, pas de jeton GitHub) |
+| Diagramme de classes `ecommerce` (S2) | 58/58 classes, 40/40 relations, 0 inventée |
+| Sécurité `bankflow` (S3) | 8/8 failles plantées détectées ; 33 constats, dont 9 qualifiés « vrai positif » par Qwen (jugement de l'IA, pas une revue humaine) ; résultats jugés satisfaisants par le développeur (8 décembre 2026) |
+| Chat sourcé (S4) | 18/20 réponses sourcées, 13/18 avec la source attendue, 2/2 « non trouvé » corrects, 0 erreur ; jugé satisfaisant (8 décembre 2026) |
+| Durée d'analyse `ecommerce` (S5) | 76,1 s (cible < 10 min) |
+| Tokens par analyse (S6) | `ecommerce` (analyse 16) : 31 appels, 30396 en entrée + 9389 en sortie ; détail dans `docs/rapport-resultats.md` |
+| 3 répétitions de démo (S7) | à faire |
 
 ---
 
 # Limites
 
 - Java uniquement en profondeur.
-- Le chat sans modèle ne tranche pas « non trouvé » (0/2) et manque 6 questions sur 18.
+- Le chat manque 5 questions sur 18 (Q04, Q06, Q10, Q15, Q16).
 - Appels résolus par le solveur de symboles : une partie seulement (ex. 138 sur 776 pour `bankflow`).
 - Les diffs sont générés sur un extrait de fichier ; lignes à vérifier.
 - « Pré-audit assisté par IA — ne remplace pas un audit de sécurité professionnel. »
@@ -125,7 +126,7 @@ Scénario détaillé : `docs/demo-scenario.md`
 # Coûts
 
 - Volume de tokens et durée de chaque appel IA : journalisés et affichés (onglet « Appels IA », `/api/llm/stats`).
-- Coût par analyse : **à mesurer avec Qwen** (pas de chiffre à ce jour).
+- Coût par analyse : tokens et durées mesurés (voir `docs/rapport-resultats.md`).
 - Coût d'infrastructure du modèle hébergé par Neosoft : à préciser.
 
 ---
@@ -135,7 +136,7 @@ Scénario détaillé : `docs/demo-scenario.md`
 - Autres dépôts, avec accord explicite des propriétaires.
 - GitLab (et Bitbucket), Jira et Confluence.
 - Regroupement avec les idées 004 et 006.
-- Mesures avec Qwen, puis décision go / no go (`docs/rapport-resultats.md`).
+- Répétitions de démo (S7) ; décision : go pour la démo sous réserve (`docs/rapport-resultats.md`).
 
 ---
 
