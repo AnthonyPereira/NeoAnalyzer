@@ -2,6 +2,7 @@ package com.neosoft.neoanalyzer.javaai;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -159,6 +160,30 @@ class JavaAiTest {
         assertEquals(2, n.get("fqns").size());
         assertEquals("com.acme.alpha.Type24", n.get("fqns").get(0).asString());
         assertEquals("Cœur", n.get("rationale").asString());
+    }
+
+    // ------------------------------------------------------------------ SourceVerifier
+
+    @Test
+    void sourceVerifierResolvesUniqueSimpleFileNameWithoutLine() {
+        TestData.file(jdbc, id, "src/other/java/Solo.java", 10);
+        SourceVerifier v = new SourceVerifier(jdbc, id);
+        var ok = v.verify(new SourceRef("Solo.java", 7));
+        assertTrue(ok.isPresent());
+        assertEquals("src/other/java/Solo.java", ok.get().filePath());
+        assertNull(ok.get().line(), "le numéro de ligne est supprimé pour un repli par nom simple");
+    }
+
+    @Test
+    void sourceVerifierRejectsAmbiguousSimpleFileName() {
+        TestData.file(jdbc, id, "src/a/Dup.java", 10);
+        TestData.file(jdbc, id, "src/b/Dup.java", 10);
+        SourceVerifier v = new SourceVerifier(jdbc, id);
+        assertTrue(v.verify(new SourceRef("Dup.java", 1)).isEmpty());
+        var exact = v.verify(new SourceRef("src/b/Dup.java", 2));
+        assertTrue(exact.isPresent());
+        assertEquals("src/b/Dup.java", exact.get().filePath());
+        assertEquals(2, exact.get().line());
     }
 
     // ------------------------------------------------------------------ séquence IA

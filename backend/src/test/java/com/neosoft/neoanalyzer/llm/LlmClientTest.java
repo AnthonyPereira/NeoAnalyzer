@@ -2,6 +2,10 @@ package com.neosoft.neoanalyzer.llm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -101,6 +105,48 @@ class LlmClientTest {
 
 		assertThat(a).isEqualTo(new Answer("ok", 3));
 		assertThat(rows(id)).extracting(r -> r.get("status")).containsExactly("INVALID_RETRY", "OK");
+	}
+
+	@Test
+	void retryTruncatesPreviousAnswerToStayInBudget() {
+		long id = IDS.incrementAndGet();
+		RestClient.Builder builder = RestClient.builder();
+		MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+		LlmClient client = new LlmClient(builder, mapper, validator, new TokenBudget(600, 50), callLog,
+				"http://llm.test/v1", "", "test-model", "", true, 5, 1, false);
+		String big = "y".repeat(3600) + "MARQUEUR_FIN";
+		server.expect(requestTo(URL))
+				.andRespond(withSuccess(completion("invalide " + big), MediaType.APPLICATION_JSON));
+		server.expect(requestTo(URL)).andExpect(content().string(allOf(
+				containsString("[réponse précédente tronquée]"), not(containsString("MARQUEUR_FIN")))))
+				.andRespond(withSuccess(completion("{\"title\":\"ok\",\"score\":1}"), MediaType.APPLICATION_JSON));
+
+		Answer a = client.chatJson(List.of(ChatMessage.user("q")), Answer.class, new LlmCallContext(id, "TEST"));
+
+		assertThat(a.title()).isEqualTo("ok");
+		server.verify();
+	}
+
+	@Test
+	void exposesSchemaInstructionTokenCost() {
+		Fixture f = fixture();
+		assertThat(f.client().schemaInstructionTokens(Answer.class)).isGreaterThan(0);
+	}
+
+	@Test
+	void truncatedFinishReasonThrowsExplicitException() {
+		long id = IDS.incrementAndGet();
+		Fixture f = fixture();
+		f.server().expect(requestTo(URL)).andExpect(content().string(containsString("\"max_tokens\"")))
+				.andRespond(withSuccess(
+						"{\"choices\":[{\"finish_reason\":\"length\",\"message\":{\"content\":\"{\\\"tit\"}}],"
+								+ "\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":99}}",
+						MediaType.APPLICATION_JSON));
+
+		assertThatThrownBy(() -> f.client().chat(List.of(ChatMessage.user("q")), new LlmCallContext(id, "TEST")))
+				.isInstanceOf(LlmException.class).hasMessageContaining("coupée");
+		f.server().verify();
+		assertThat(rows(id)).extracting(r -> r.get("status")).containsExactly("ERROR");
 	}
 
 	@Test
