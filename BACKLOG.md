@@ -1,4 +1,4 @@
-# Backlog POC — Plateforme d'intelligence du code et du patrimoine IT
+# Backlog NeoAnalyzer — Plateforme d'intelligence du code et du patrimoine IT
 
 > Idées sources : **001 AI Code Analyzer** + **003 AI IT Portfolio Analyzer** + **005 AI Application Security Auditor**
 > (regroupements A et C du *Catalogue d'idées v1.0*)
@@ -14,7 +14,7 @@
 **qui** se branche sur des dépôts GitHub, cartographie le patrimoine, explique l'architecture d'une application, génère ses diagrammes UML et signale les risques de qualité et de sécurité, **en citant toujours le code source**.
 **Contrairement à** un outil d'analyse statique seul, elle **explique** et **priorise** en langage naturel ; **contrairement à** un chatbot généraliste, chaque affirmation est **reliée à un fichier et une ligne**.
 
-### Objectif du POC
+### Objectif de NeoAnalyzer
 
 Démontrer en présentation, sur des dépôts réels, que le modèle **Qwen hébergé par Neosoft** permet de :
 1. inventorier un ensemble de dépôts et en déduire stacks et domaines métier (003) ;
@@ -22,7 +22,7 @@ Démontrer en présentation, sur des dépôts réels, que le modèle **Qwen héb
 3. produire un premier rapport de sécurité priorisé et sourcé (005) ;
 4. répondre à des questions sur le code via un chatbot qui cite ses sources.
 
-### Critères de succès du POC (mesurables)
+### Critères de succès de NeoAnalyzer (mesurables)
 
 | # | Critère | Cible |
 |---|---|---|
@@ -38,7 +38,7 @@ Démontrer en présentation, sur des dépôts réels, que le modèle **Qwen héb
 
 ## 2. Périmètre
 
-### Dans le périmètre (POC)
+### Dans le périmètre
 - Connexion **GitHub** uniquement (token personnel), dépôts publics et privés de l'auteur.
 - Langage analysé en profondeur : **Java** (Spring). Inventaire seul pour les autres langages.
 - LLM : **Qwen via l'endpoint Neosoft** (supposé compatible API OpenAI — à confirmer, cf. §8).
@@ -48,18 +48,18 @@ Démontrer en présentation, sur des dépôts réels, que le modèle **Qwen héb
 ### Hors périmètre (reporté)
 - GitLab / Bitbucket, Jira / Confluence.
 - Application automatique de refactorisations ou de correctifs (propositions seulement).
-- Tests dynamiques (DAST) — uniquement sur environnements autorisés, donc exclus du POC.
+- Tests dynamiques (DAST) — uniquement sur environnements autorisés, donc exclus de NeoAnalyzer.
 - Multi-utilisateur, gestion des droits, multi-organisation.
 - Analyse fine des contributions entre plusieurs personnes (données insuffisantes tant que seuls mes dépôts sont utilisés — cf. risque R5).
 - Création de tickets de remédiation.
 
 ---
 
-## 3. Jeu de données du POC
+## 3. Jeu de données
 
 Données = **mes propres dépôts GitHub** (compte `AnthonyPereira`). D'autres dépôts (collègues, Neosoft) seront ajoutés plus tard, **après accord explicite**.
 
-| Dépôt | Visibilité | Contenu | Rôle dans le POC |
+| Dépôt | Visibilité | Contenu | Rôle dans le projet |
 |---|---|---|---|
 | `ecommerce` | public | Java ~178 Ko + Angular | **Cible principale 001** (tient dans une fenêtre de contexte raisonnable) |
 | `bankflow` | public | Java ~810 Ko + Angular, Docker, SQL | **Cible principale 005** + test de découpage des gros dépôts pour 001 |
@@ -108,7 +108,7 @@ Stack **validée le 7 décembre 2026** : backend **Java 21 + Spring Boot 4.2** (
 
 ## 6. Backlog
 
-Légende — Priorité **MoSCoW** : **M** Must · **S** Should · **C** Could · **W** Won't (pour ce POC)
+Légende — Priorité **MoSCoW** : **M** Must · **S** Should · **C** Could · **W** Won't (pour cette version)
 Estimation en **points** (Fibonacci). Une story = une valeur démontrable.
 
 ### EPIC 0 — Socle technique et cadrage *(enablers)*
@@ -222,7 +222,7 @@ Estimation en **points** (Fibonacci). Une story = une valeur démontrable.
 
 **E2-08 — Historique des contributions.** Contributeurs et nombre de commits par dépôt / par dossier. ⚠️ Données limitées (un seul contributeur) — à valoriser quand d'autres dépôts seront autorisés. Ne jamais présenter comme une mesure de performance individuelle.
 
-**E2-09 — Concentration de connaissance.** *Won't* pour ce POC : sans données multi-contributeurs, la fonctionnalité serait vide. Réévaluer après accord pour d'autres dépôts.
+**E2-09 — Concentration de connaissance.** *Won't* pour cette version : sans données multi-contributeurs, la fonctionnalité serait vide. Réévaluer après accord pour d'autres dépôts.
 
 **E2-10 — Résumé de chaque application par IA.** *En tant que Marc, je veux un résumé détaillé de chaque dépôt, rédigé par l'IA, afin de comprendre l'application sans ouvrir le code.*
 - Apport par rapport à E2-04 : E2-04 donne une fiche courte (résumé ≤ 3 phrases, domaine, fonctionnalités clés). E2-10 l'étend en un résumé détaillé (1 à 2 paragraphes, ≤ 200 mots) : finalité, utilisateurs visés, fonctionnalités principales, grandes briques techniques. Même appel IA (`REPO_PROFILE`) enrichi d'un champ, pas de deuxième appel ni de deuxième schéma.
@@ -405,7 +405,7 @@ Estimation en **points** (Fibonacci). Une story = une valeur démontrable.
 
 **E8-06 — Chat.** Panneau latéral disponible partout, contexte = page courante.
 
-**E8-07 — Charte.** Thème sobre et lisible au vidéoprojecteur (contraste, taille de police), logo du POC.
+**E8-07 — Charte.** Thème sobre et lisible au vidéoprojecteur (contraste, taille de police), logo de NeoAnalyzer.
 
 **E8-08 — Export.** Rapport complet d'un dépôt (architecture + UML + qualité + sécurité) en Markdown/PDF.
 
@@ -419,7 +419,7 @@ Estimation en **points** (Fibonacci). Une story = une valeur démontrable.
 | E9-02 | Failles plantées sur une branche de test | M | 3 |
 | E9-03 | Banc d'évaluation automatisé | S | 5 |
 | E9-04 | Comparaison avec un outil classique | C | 3 |
-| E9-05 | Rapport de résultats du POC | M | 2 |
+| E9-05 | Rapport de résultats de NeoAnalyzer | M | 2 |
 
 **E9-01 — Vérité terrain.** Pour `ecommerce` et `bankflow` (que je connais) : liste attendue des modules, endpoints, entités, et **20 questions/réponses de référence** pour le chatbot.
 
@@ -442,7 +442,7 @@ Estimation en **points** (Fibonacci). Une story = une valeur démontrable.
 | E10-03 | Support de présentation | M | 3 |
 | E10-04 | Répétitions | M | 1 |
 
-**E10-01 — Scénario.** 10-12 min : (1) patrimoine et carte → (2) fiche `ecommerce` : architecture + UML + séquence « passer une commande » → (3) qualité : un problème expliqué + refacto → (4) sécurité `bankflow` : rapport et une faille expliquée → (5) chat : 3 questions préparées → (6) chiffres du POC.
+**E10-01 — Scénario.** 10-12 min : (1) patrimoine et carte → (2) fiche `ecommerce` : architecture + UML + séquence « passer une commande » → (3) qualité : un problème expliqué + refacto → (4) sécurité `bankflow` : rapport et une faille expliquée → (5) chat : 3 questions préparées → (6) chiffres de NeoAnalyzer.
 
 **E10-02 — Mode démo.** Analyses pré-calculées et mises en cache ; seul le chat est en direct. Basculement automatique sur une réponse enregistrée si Qwen ne répond pas en 20 s.
 
@@ -483,14 +483,14 @@ Durée estimée : **5 à 6 semaines** à 1 développeur assisté par IA ; **3 à
 | R4 | Faux positifs sécurité | Rapport peu fiable | Qualification IA + revue humaine + failles plantées pour mesurer (E9-02) |
 | R5 | Un seul contributeur dans les dépôts de test | Partie « contributions » de 003 vide | Fonction reportée (E2-09) ; demander l'accord pour d'autres dépôts |
 | R6 | Vraie faille ou vrai secret dans un dépôt public montré en présentation | Exposition | Revue avant démo, masquage des secrets, corriger les vraies failles avant de présenter |
-| R7 | Politique Neosoft sur l'envoi de code au modèle | Blocage | Confirmer en E0-01 ; POC limité à mes propres dépôts |
+| R7 | Politique Neosoft sur l'envoi de code au modèle | Blocage | Confirmer en E0-01 ; NeoAnalyzer limité à mes propres dépôts |
 | R8 | Lenteur de l'endpoint Qwen | Démo lente | Cache, pré-calcul, streaming des réponses du chat |
 
 **Questions à poser à Neosoft (bloquantes pour E0-01) :**
 1. Quel modèle Qwen exactement (Qwen2.5-Coder, Qwen3…), quelle taille, quelle fenêtre de contexte ?
 2. L'endpoint est-il compatible API OpenAI ? Supporte-t-il le JSON mode / *function calling* ?
 3. Un modèle d'embeddings est-il disponible sur la même infrastructure ?
-4. Limites de débit / quotas ? Le POC peut-il tourner depuis mon poste ?
+4. Limites de débit / quotas ? NeoAnalyzer peut-il tourner depuis mon poste ?
 5. Le code envoyé est-il journalisé ou conservé côté serveur ?
 6. Qui valide l'utilisation de dépôts de collègues ou de l'entreprise par la suite ?
 
@@ -517,7 +517,7 @@ Questions 4 à 6 : sans réponse à ce jour.
 
 ---
 
-## 10. Suite après le POC (hors backlog actuel)
+## 10. Suite après cette version (hors backlog actuel)
 
 - Ouvrir à d'autres dépôts (collègues, Neosoft) → activer la concentration de connaissance (003).
 - Connecteur Bitbucket (GitLab : fait en E11-01), puis Jira / Confluence → rapprochement avec **004 Incident Knowledge Base**.

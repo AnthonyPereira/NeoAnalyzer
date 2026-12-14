@@ -1,6 +1,6 @@
 # Évaluation : vérité terrain et failles plantées
 
-Ces fichiers servent à mesurer la qualité des résultats du POC (stories E9-01 et E9-02).
+Ces fichiers servent à mesurer la qualité des résultats de NeoAnalyzer (stories E9-01 et E9-02).
 
 ## Fichiers
 

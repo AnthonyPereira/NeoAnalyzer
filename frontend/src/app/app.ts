@@ -11,9 +11,9 @@ import { ErrorService } from './core/errors';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
-      <a routerLink="/" class="logo" aria-label="POC Code Intelligence">
+      <a routerLink="/" class="logo" aria-label="NeoAnalyzer">
         <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="7" fill="#fff"/><text x="17" y="23" text-anchor="middle" font-size="17" font-weight="800" fill="#0b3d91" font-family="Arial">CI</text></svg>
-        <span>POC Code Intelligence</span>
+        <span>NeoAnalyzer</span>
       </a>
       <nav aria-label="Navigation principale">
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Tableau de bord</a>

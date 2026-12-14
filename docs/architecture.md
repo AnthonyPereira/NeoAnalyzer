@@ -1,10 +1,10 @@
-# Architecture du POC
+# Architecture de NeoAnalyzer
 
 ## État réel (code au moment de la rédaction)
 
 Les contrats initiaux restent plus bas, tels que donnés aux modules. Cette section décrit ce qui est implémenté.
 
-### Modules (`backend/src/main/java/com/neosoft/poc`)
+### Modules (`backend/src/main/java/com/neosoft/neoanalyzer`)
 
 ```
 common, llm        socle : client LLM unique, budget de tokens, masquage des secrets, journal llm_calls
@@ -45,12 +45,12 @@ Le clonage (ordre 10, module `ingest`) précède toutes les étapes.
 - `GET /api/analyses/{id}/quality` renvoie des champs en camelCase (`filePath`, `startLine`, `aiVerdict`, `methodCount`...).
 - `POST /api/findings/{id}/refactoring` renvoie 422 `{error}` si le code source du constat est indisponible, et une erreur propre si l'IA n'est pas configurée ; la réponse contient aussi `notes` et `applied:false`.
 - Le diagramme de séquence IA (`?ai=true`) est validé par paires d'appels : toute paire absente de la chaîne d'appels, ou tout participant inventé, est retiré.
-- Ajouts hors contrat : `GET /api/analyses/{id}/report.md` (rapport complet), mode démo (`POC_DEMO_MODE`), tâches `--poc.task=prepare-demo` et `--poc.task=bench`, service du front compilé sur le port 8080.
+- Ajouts hors contrat : `GET /api/analyses/{id}/report.md` (rapport complet), mode démo (`NEOANALYZER_DEMO_MODE`), tâches `--neoanalyzer.task=prepare-demo` et `--neoanalyzer.task=bench`, service du front compilé sur le port 8080.
 
 # Contrats techniques initiaux (source de vérité donnée aux modules)
 
 Projet : `backend/` Spring Boot 4.2 (Java 21, Maven Wrapper `./mvnw`), `frontend/` Angular 22.
-Package racine : `com.neosoft.poc`. Langue : code en anglais, commentaires / messages / UI en français.
+Package racine : `com.neosoft.neoanalyzer`. Langue : code en anglais, commentaires / messages / UI en français.
 
 ## Pièges Spring Boot 4.2 (lire avant de coder)
 - Jackson 3 : packages `tools.jackson.databind.*` (`JsonMapper`, `ObjectMapper`), annotations toujours `com.fasterxml.jackson.annotation.*`. Exceptions non vérifiées (`JacksonException`). Injecter le `JsonMapper` / `ObjectMapper` fourni par Spring.
@@ -59,7 +59,7 @@ Package racine : `com.neosoft.poc`. Langue : code en anglais, commentaires / mes
 - `pom.xml` est **figé** : ne pas ajouter de dépendance. Disponibles : webmvc, jdbc, validation, sqlite-jdbc 3.54, javaparser-symbol-solver-core 3.28.2, JGit 7.8.
 - Base : SQLite, `JdbcTemplate` / `NamedParameterJdbcTemplate`, pool de 1 connexion. Dates en texte ISO-8601 (`Instant.now().toString()`). JSON stocké en TEXT.
 - Schéma : `src/main/resources/schema.sql` (socle, propriété de E0) + **un fichier `schema-<module>.sql` par module** (chargés automatiquement, `CREATE TABLE IF NOT EXISTS` uniquement, pas de trigger ni de `BEGIN…END`). Ne jamais modifier le schéma d'un autre module.
-- Tests : base `backend/target/test-poc.db` partagée par toutes les classes de test → chaque test insère ses propres lignes (ids uniques) et ne suppose pas une base vide.
+- Tests : base `backend/target/test-neoanalyzer.db` partagée par toutes les classes de test → chaque test insère ses propres lignes (ids uniques) et ne suppose pas une base vide.
 - Le `.env` de la racine est importé (`spring.config.import=optional:file:../.env[.properties]`) ; lire les variables avec `@Value("${LLM_MODEL:}")`.
 
 ## Tables partagées
@@ -160,7 +160,7 @@ CREATE TABLE IF NOT EXISTS java_calls(
 
 ## Interfaces Java partagées
 
-### Socle (T1) — package `com.neosoft.poc.llm` et `com.neosoft.poc.common`
+### Socle (T1) — package `com.neosoft.neoanalyzer.llm` et `com.neosoft.neoanalyzer.common`
 ```java
 public record ChatMessage(String role, String content) {
   public static ChatMessage system(String c); public static ChatMessage user(String c); public static ChatMessage assistant(String c); }
@@ -186,14 +186,14 @@ public final class TokenBudget {
 @Service public class MapReduce {                         // E0-05
   <M, R> R run(List<String> chunks, Function<String, M> map, Function<List<M>, R> reduce);
 }
-public final class SecretMasker {                         // package com.neosoft.poc.common
+public final class SecretMasker {                         // package com.neosoft.neoanalyzer.common
   static String mask(String secret);      // "sk-live-abc123def9f2" -> "sk-****9f2" ; < 8 caractères -> "****"
   static String maskInText(String text);  // masque les valeurs après password=, secret=, token=, apikey=, Authorization: Bearer, clés AWS AKIA…, sk-…, ghp_/gho_…
 }
 ```
 Règles : aucun autre code n'appelle le modèle en HTTP. Chaque appel (réussi ou non) écrit une ligne `llm_calls`. Avant envoi : si `TokenBudget.estimate(messages) > inputBudget()` → ligne `BUDGET_EXCEEDED` + `TokenBudgetExceededException`, rien n'est envoyé. `GITHUB_TOKEN` / `LLM_API_KEY` jamais loggés.
 
-### Pipeline (T2) — package `com.neosoft.poc.pipeline`
+### Pipeline (T2) — package `com.neosoft.neoanalyzer.pipeline`
 ```java
 public record AnalysisContext(long analysisId, long repoId, String repoFullName, String repoName,
                               java.nio.file.Path repoDir, String commitSha, List<String> files) {}  // files = chemins relatifs retenus ('/')

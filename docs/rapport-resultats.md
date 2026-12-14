@@ -1,4 +1,4 @@
-# Rapport de résultats du POC (E9-05)
+# Rapport de résultats de NeoAnalyzer (E9-05)
 
 Ce rapport ne contient que des mesures effectuées ou la mention « non mesuré » avec sa raison. Sources : `eval/results/` (java-parsing, security-scan, chat-retrieval, quality) et le banc `eval/results/bench-2026-12-08.md`.
 Qwen est branché : modèle Qwen3.8-27B-FP8 (id API `standard`), endpoint Neosoft compatible OpenAI, JSON mode. Pendant la préparation des 3 analyses de démo (environ 10 min), aucune erreur de schéma, aucun dépassement du budget de tokens et aucun timeout n'ont été constatés.
@@ -32,7 +32,7 @@ Autres mesures : qualité déterministe `bankflow` 1 LONG_METHOD, 2 HIGH_COUPLIN
 - **Vérité terrain** : `eval/ground_truth/ecommerce.json` et `bankflow.json`, établies par lecture du code (classes, endpoints, relations, avec fichier et ligne). `JavaGroundTruthTest` compare le parsing à ces fichiers. Pour `bankflow`, la vérité terrain est sur `develop`, le clone mesuré est sur `poc-security-demo` (écarts attendus).
 - **Failles plantées** : 8 failles (V1 injection SQL, V2 secret en dur, V3 endpoint non protégé, V4 MD5, V5 aléatoire non sûr, V6 CORS permissif, V7 injection de commande, V8 log sensible), une par commit, sur la branche locale `poc-security-demo` de `bankflow` ; `eval/ground_truth/bankflow-planted.json` donne fichier et ligne.
 - **Chat** : 20 questions de `eval/ground_truth/questions.json` (8 `ecommerce`, 9 `bankflow`, 3 patrimoine), rejouées avec Qwen par le banc. Succès = au moins un fichier attendu parmi les sources de la réponse.
-- **Banc** : `--poc.task=bench` produit `eval/results/bench-AAAA-MM-JJ.md`. Les tests sur dépôts réels s'exécutent si `workspace/gt` existe ; `-Deval.write=true` régénère `eval/results/`.
+- **Banc** : `--neoanalyzer.task=bench` produit `eval/results/bench-AAAA-MM-JJ.md`. Les tests sur dépôts réels s'exécutent si `workspace/gt` existe ; `-Deval.write=true` régénère `eval/results/`.
 
 ## Limites constatées
 
@@ -48,7 +48,7 @@ Autres mesures : qualité déterministe `bankflow` 1 LONG_METHOD, 2 HIGH_COUPLIN
 
 - Qwen : contexte, débit et embeddings restent à confirmer (BACKLOG §8, R1, R2, R8) ; le contexte réel détermine le découpage des gros dépôts.
 - Hallucinations et faux positifs (R3, R4) : atténués par le sourçage, la validation de schéma et la qualification sans suppression ; taux de vrais positifs non mesuré par revue humaine.
-- Politique Neosoft sur l'envoi de code au modèle (R7) : non confirmée ; POC limité aux dépôts du compte `AnthonyPereira`.
+- Politique Neosoft sur l'envoi de code au modèle (R7) : non confirmée ; NeoAnalyzer limité aux dépôts du compte `AnthonyPereira`.
 - Secrets réels dans le dépôt public `ecommerce` (R6) : à changer côté infrastructure avant toute présentation (`docs/checklist-demo-securite.md`).
 
 ## Recommandation : go pour la démo

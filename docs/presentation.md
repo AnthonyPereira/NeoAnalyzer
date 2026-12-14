@@ -2,10 +2,10 @@
 marp: true
 theme: default
 paginate: true
-title: POC intelligence du code et du patrimoine IT
+title: NeoAnalyzer — intelligence du code et du patrimoine IT
 ---
 
-# POC : intelligence du code et du patrimoine IT
+# NeoAnalyzer : intelligence du code et du patrimoine IT
 
 Comprendre, auditer et interroger un patrimoine de dépôts GitHub
 
@@ -32,7 +32,7 @@ Un outil qui se branche sur les dépôts et répond à trois besoins :
 
 ---
 
-# Ce que fait le POC
+# Ce que fait NeoAnalyzer
 
 - Tableau de bord, catalogue et carte des dépôts.
 - Fiche application : architecture, diagrammes de classes, de packages et de séquence, qualité de conception.
@@ -144,7 +144,7 @@ Scénario détaillé : `docs/demo-scenario.md`
 - Modèle exact et taille de contexte réelle (`LLM_CONTEXT_TOKENS`) ?
 - Mode JSON (`response_format`) supporté ? (`LLM_JSON_MODE`)
 - Embeddings disponibles ? (`EMBEDDINGS_MODEL`)
-- Débit et temps de réponse (bascule du chat en mode démo : délai configurable `POC_CHAT_TIMEOUT_SECONDS`, défaut 20 s) ?
+- Débit et temps de réponse (bascule du chat en mode démo : délai configurable `NEOANALYZER_CHAT_TIMEOUT_SECONDS`, défaut 20 s) ?
 - Politique de confidentialité sur le code envoyé au modèle.
 
 Le modèle reste interchangeable par configuration.

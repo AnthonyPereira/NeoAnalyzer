@@ -9,9 +9,9 @@
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.neosoft</groupId>
-	<artifactId>poc</artifactId>
+	<artifactId>neoanalyzer</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>poc</name>
+	<name>NeoAnalyzer</name>
 	<description/>
 	<url/>
 	<licenses>

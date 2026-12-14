@@ -1,6 +1,6 @@
-# POC Neosoft : intelligence du code et du patrimoine IT
+# NeoAnalyzer : intelligence du code et du patrimoine IT
 
-POC qui se branche sur des dépôts GitHub pour inventorier les applications, expliquer l'architecture d'une
+NeoAnalyzer se branche sur des dépôts GitHub pour inventorier les applications, expliquer l'architecture d'une
 application Java et produire un pré-audit de sécurité priorisé.
 L'analyse (structure, métriques, diagrammes, détection) est déterministe ; l'IA (Qwen, endpoint compatible OpenAI) interprète et explique.
 Toute affirmation renvoie à un fichier et une ligne ; les secrets détectés sont toujours masqués.
@@ -46,13 +46,13 @@ Variables du fichier `.env` (jamais commité, aucune valeur réelle dans `.env.e
 | `LLM_JSON_MODE` | `false` si l'endpoint refuse `response_format` ; le JSON reste validé côté serveur (défaut `true`) |
 | `LLM_TIMEOUT_SECONDS` | délai d'attente d'un appel au modèle (défaut 60) |
 | `EMBEDDINGS_MODEL` | modèle d'embeddings, si disponible |
-| `POC_WORKSPACE_DIR` | dossier des clones locaux (défaut `workspace`) |
-| `POC_DEMO_MODE` | `true` pour le mode démo (défaut `false`, voir ci-dessous) |
-| `POC_CHAT_TIMEOUT_SECONDS` | en mode démo, délai configurable avant bascule sur une réponse enregistrée (défaut 20 s) |
-| `POC_DEMO_RECORD` | `true` pour enregistrer les réponses du chat (défaut `false`) |
-| `POC_DEMO_FILE` | fichier des réponses enregistrées (défaut `../demo/chat-answers.json`) |
-| `POC_GT_DIR` | clones de référence pour `prepare-demo` (défaut `../workspace/gt`) |
-| `POC_EVAL_DIR` | dossier de sortie du banc (défaut `../eval`) |
+| `NEOANALYZER_WORKSPACE_DIR` | dossier des clones locaux (défaut `workspace`) |
+| `NEOANALYZER_DEMO_MODE` | `true` pour le mode démo (défaut `false`, voir ci-dessous) |
+| `NEOANALYZER_CHAT_TIMEOUT_SECONDS` | en mode démo, délai configurable avant bascule sur une réponse enregistrée (défaut 20 s) |
+| `NEOANALYZER_DEMO_RECORD` | `true` pour enregistrer les réponses du chat (défaut `false`) |
+| `NEOANALYZER_DEMO_FILE` | fichier des réponses enregistrées (défaut `../demo/chat-answers.json`) |
+| `NEOANALYZER_GT_DIR` | clones de référence pour `prepare-demo` (défaut `../workspace/gt`) |
+| `NEOANALYZER_EVAL_DIR` | dossier de sortie du banc (défaut `../eval`) |
 
 Les variables GitHub, GitLab et modèle se modifient aussi dans l'onglet **Paramètres** de l'application : le `.env` est réécrit, les valeurs sont appliquées sans redémarrage et les analyses peuvent être lancées à l'enregistrement. Les jetons et la clé ne sont jamais renvoyés au navigateur.
 
@@ -85,9 +85,9 @@ cd frontend && npm ci && npx ng build
 cd ../backend && ./mvnw spring-boot:run
 ```
 
-Ouvrir http://localhost:8080. Avec `POC_DEMO_MODE=true` dans `.env`, les analyses sont pré-calculées ; seul le chat est en direct et bascule sur
-une réponse enregistrée (`demo/chat-answers.json`) si le modèle ne répond pas dans `POC_CHAT_TIMEOUT_SECONDS` secondes (défaut 20).
-`demo/chat-answers.json` est livré vide : l'alimenter avec Qwen la veille, en lançant avec `POC_DEMO_RECORD=true`.
+Ouvrir http://localhost:8080. Avec `NEOANALYZER_DEMO_MODE=true` dans `.env`, les analyses sont pré-calculées ; seul le chat est en direct et bascule sur
+une réponse enregistrée (`demo/chat-answers.json`) si le modèle ne répond pas dans `NEOANALYZER_CHAT_TIMEOUT_SECONDS` secondes (défaut 20).
+`demo/chat-answers.json` est livré vide : l'alimenter avec Qwen la veille, en lançant avec `NEOANALYZER_DEMO_RECORD=true`.
 
 ## Préparer les analyses de démo
 
@@ -95,10 +95,10 @@ Avant une démo (de préférence la veille), analyser les dépôts de démo et m
 
 ```bash
 mkdir -p data
-cd backend && ./mvnw -q spring-boot:run -Dspring-boot.run.arguments=--poc.task=prepare-demo
+cd backend && ./mvnw -q spring-boot:run -Dspring-boot.run.arguments=--neoanalyzer.task=prepare-demo
 ```
 
-Prérequis : dossier `data/` à la racine, port 8080 libre, clones sous `POC_GT_DIR` (`ecommerce` et `bankflow` sur la branche `poc-security-demo`). `AnthonyPereira/bankflow` est ajouté si l'API GitHub répond.
+Prérequis : dossier `data/` à la racine, port 8080 libre, clones sous `NEOANALYZER_GT_DIR` (`ecommerce` et `bankflow` sur la branche `poc-security-demo`). `AnthonyPereira/bankflow` est ajouté si l'API GitHub répond.
 
 La branche `poc-security-demo` de `bankflow` (failles plantées) reste locale ; voir `eval/README.md` pour l'analyser via `POST /api/repos/local`.
 Le rapport complet d'une analyse est disponible via `GET /api/analyses/{id}/report.md`.
@@ -106,7 +106,7 @@ Le rapport complet d'une analyse est disponible via `GET /api/analyses/{id}/repo
 ## Banc d'évaluation
 
 ```bash
-cd backend && ./mvnw -q spring-boot:run -Dspring-boot.run.arguments=--poc.task=bench
+cd backend && ./mvnw -q spring-boot:run -Dspring-boot.run.arguments=--neoanalyzer.task=bench
 ```
 
 Produit `eval/results/bench-AAAA-MM-JJ.md`. Vérité terrain et failles plantées : `eval/README.md`.
@@ -127,7 +127,7 @@ Gitflow (branches `feature/*` issues de `develop`), stories citées dans les com
 ## Arborescence
 
 ```
-backend/            Spring Boot (com.neosoft.poc : chat, github, ingest, inventory, javaai, javaanalysis, llm, pipeline, quality, security, uml, common)
+backend/            Spring Boot (com.neosoft.neoanalyzer : chat, github, ingest, inventory, javaai, javaanalysis, llm, pipeline, quality, security, uml, common)
 frontend/           Angular 22 (pages : tableau de bord, dépôts, catalogue, carte, fiche application ; panneau de chat)
 eval/               vérité terrain, failles plantées, résultats mesurés
 docs/               architecture, scénario de démo, présentation, rapport de résultats, check-list sécurité

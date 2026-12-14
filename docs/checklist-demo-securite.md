@@ -4,7 +4,7 @@
 
 ## Secrets déjà présents dans les dépôts
 
-- [ ] Le dépôt public `ecommerce` contient des secrets réels dans `src/main/resources/application.properties` (lignes 3 et 9). Ne jamais écrire ni montrer leur valeur. Ils sont à changer (rotation) côté infrastructure, car ils sont lisibles publiquement. Le POC les signale en les masquant.
+- [ ] Le dépôt public `ecommerce` contient des secrets réels dans `src/main/resources/application.properties` (lignes 3 et 9). Ne jamais écrire ni montrer leur valeur. Ils sont à changer (rotation) côté infrastructure, car ils sont lisibles publiquement. NeoAnalyzer les signale en les masquant.
 - [ ] Le scan signale d'autres secrets de moindre gravité dans `ecommerce` (fichiers de test, `application.yml`) : vérifier à l'écran qu'ils sont masqués avant de montrer le rapport.
 - [ ] Relire les dépôts privés avant de les montrer (fichiers, extraits de code affichés dans l'onglet Code et dans les sources du chat).
 

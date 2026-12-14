@@ -4,7 +4,7 @@
  "baseBranch": "develop",
  "baseSha": "30ddd7fb316b6ea569f8ab7d11ca09d1a333ada1",
  "headSha": "03b60bbb124bf74cc7ee42f7b831c2cb1b873ad7",
- "clonePath": "C:/Users/antho/Desktop/projet/POC-neosoft/workspace/gt/bankflow",
+ "clonePath": "workspace/gt/bankflow",
  "vulnerabilities": [
   {
    "id": "V1",
