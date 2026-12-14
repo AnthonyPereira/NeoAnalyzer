@@ -1,0 +1,121 @@
+package com.neosoft.poc.ingest;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import org.springframework.stereotype.Service;
+
+import com.neosoft.poc.github.GithubClient;
+import com.neosoft.poc.github.GithubRepo;
+import com.neosoft.poc.gitlab.GitlabClient;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Synchronisation des dépôts distants avec les comptes configurés : la liste en base
+ * reflète toujours ce que renvoient GitHub et GitLab (ajout, mise à jour, archivage).
+ */
+@Service
+public class RepoSyncService {
+
+    public record Status(String lastSyncAt, List<String> errors) {
+    }
+
+    private static final long MIN_INTERVAL_SECONDS = 30;
+
+    private final GithubClient github;
+    private final GitlabClient gitlab;
+    private final RepoRepository repos;
+    private final JsonMapper mapper;
+
+    private Instant lastAttempt;
+    private volatile String lastSyncAt;
+    private volatile List<String> errors = List.of();
+    private volatile RuntimeException lastFailure;
+
+    public RepoSyncService(GithubClient github, GitlabClient gitlab, RepoRepository repos, JsonMapper mapper) {
+        this.github = github;
+        this.gitlab = gitlab;
+        this.repos = repos;
+        this.mapper = mapper;
+    }
+
+    /** La prochaine synchronisation est immédiate. */
+    public synchronized void reset() {
+        lastAttempt = null;
+    }
+
+    public synchronized void sync(boolean force) {
+        Instant now = Instant.now();
+        if (!force && lastAttempt != null
+                && Duration.between(lastAttempt, now).getSeconds() < MIN_INTERVAL_SECONDS) {
+            return;
+        }
+        lastAttempt = now;
+        List<String> errs = new ArrayList<>();
+        RuntimeException githubFailure = null;
+        RuntimeException gitlabFailure = null;
+        // GitHub est toujours synchronisé ; GitLab seulement si un jeton est configuré.
+        try {
+            List<GithubRepo> list = github.listRepos();
+            upsertAll(list, "GITHUB");
+            repos.archiveMissing("GITHUB", list.stream().map(GithubRepo::fullName).toList());
+        } catch (RuntimeException e) {
+            errs.add("GitHub : " + message(e));
+            githubFailure = e;
+        }
+        if (gitlab.tokenConfigured()) {
+            try {
+                List<GithubRepo> list = gitlab.listRepos();
+                upsertAll(list, "GITLAB");
+                repos.archiveMissing("GITLAB", list.stream().map(GithubRepo::fullName).toList());
+            } catch (RuntimeException e) {
+                errs.add("GitLab : " + message(e));
+                gitlabFailure = e;
+            }
+        } else {
+            // Pas de jeton GitLab : impossible de connaître la liste, on archive tous les dépôts GITLAB.
+            repos.archiveMissing("GITLAB", List.of());
+        }
+        this.errors = List.copyOf(errs);
+        this.lastSyncAt = now.toString();
+        this.lastFailure = githubFailure != null ? githubFailure : gitlabFailure;
+    }
+
+    public Status status() {
+        return new Status(lastSyncAt, errors);
+    }
+
+    /** Dernière erreur d'une source, pour la renvoyer comme avant quand la base est vide. */
+    public RuntimeException lastFailure() {
+        return lastFailure;
+    }
+
+    /** Upsert de chaque dépôt ; les langages ne sont redemandés que si nécessaire. */
+    private void upsertAll(List<GithubRepo> list, String source) {
+        for (GithubRepo r : list) {
+            Map<String, Object> existing = repos.findByFullName(r.fullName());
+            String languages = existing == null ? null : (String) existing.get("languages");
+            String pushedAt = existing == null ? null : (String) existing.get("pushed_at");
+            if (languages == null || !Objects.equals(pushedAt, r.pushedAt())) {
+                try {
+                    Map<String, Object> langs = "GITHUB".equals(source)
+                            ? github.languages(r.fullName())
+                            : gitlab.languages(r.fullName(), r.sizeKb());
+                    languages = mapper.writeValueAsString(langs);
+                } catch (RuntimeException e) {
+                    languages = null; // en cas d'échec, on stocke null au lieu de l'ancienne valeur
+                }
+            }
+            repos.upsert(r, languages, source);
+        }
+    }
+
+    private static String message(RuntimeException e) {
+        return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+    }
+}
