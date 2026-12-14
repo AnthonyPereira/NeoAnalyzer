@@ -154,7 +154,7 @@ public class SettingsService {
 
         // Rien n'est modifié si une règle a échoué : à partir d'ici, toutes les validations sont passées.
         // S3 : seules les clés réellement modifiées sont écrites dans .env.
-        envFile.update(changedEnvValues(cur, githubUser, githubToken, gitlabUrl, gitlabToken, llmBaseUrl, llmApiKey,
+        envFile.update(buildChangedEnvValues(cur, githubUser, githubToken, gitlabUrl, gitlabToken, llmBaseUrl, llmApiKey,
                 llmModel, llmContextTokens, llmOutputReserve, llmJsonMode, llmTimeoutSeconds, embeddingsModel));
 
         boolean githubChanged = !githubToken.equals(cur.githubToken())
@@ -206,8 +206,8 @@ public class SettingsService {
             }
         }
         // I25 : quand la configuration du modèle change, relancer (sans force) les dépôts
-        // dont la dernière analyse est en échec ou incomplète.
-        if (llmChanged) {
+        // dont la dernière analyse est en échec, incomplète ou partiellement ignorée — uniquement à la demande.
+        if (Boolean.TRUE.equals(req.startAnalyses()) && llmChanged) {
             for (Long repoId : analyses.findRepoIdsNeedingRestart()) {
                 Map<String, Object> repo = repos.findById(repoId);
                 try {
@@ -224,7 +224,7 @@ public class SettingsService {
     }
 
     /** Valeurs du .env, limitées aux clés dont la valeur change réellement par rapport à la configuration courante (S3). */
-    private Map<String, String> changedEnvValues(Current cur, String githubUser, String githubToken, String gitlabUrl,
+    private Map<String, String> buildChangedEnvValues(Current cur, String githubUser, String githubToken, String gitlabUrl,
             String gitlabToken, String llmBaseUrl, String llmApiKey, String llmModel, int llmContextTokens,
             int llmOutputReserve, boolean llmJsonMode, int llmTimeoutSeconds, String embeddingsModel) {
         Map<String, String> all = buildEnvValues(githubUser, githubToken, gitlabUrl, gitlabToken, llmBaseUrl,

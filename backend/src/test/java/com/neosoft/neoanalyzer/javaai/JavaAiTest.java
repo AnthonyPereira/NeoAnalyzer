@@ -115,11 +115,12 @@ class JavaAiTest {
                 .andExpect(jsonPath("$.style").value("Couches"))
                 .andExpect(jsonPath("$.aiGenerated").value(true))
                 .andExpect(jsonPath("$.technologies[0]").value("Spring Boot 3.2"))
-                .andExpect(jsonPath("$.modules[0].sources.length()").value(3 - 1))
-                .andExpect(jsonPath("$.modules[0].sources[1].filePath").value("src/main/java/com/acme/alpha/Type2.java"))
-                .andExpect(jsonPath("$.modules[0].sources[1].line").doesNotExist())
+                .andExpect(jsonPath("$.modules[0].sources.length()").value(1))
+                // « Type2 » est ambigu (plusieurs Type2.java) : la source est rejetée, sans repli sur java_types
                 .andExpect(jsonPath("$.modules[0].unsourced").value(false))
-                .andExpect(jsonPath("$.flows[0].sources[0].filePath").value("src/main/java/com/acme/alpha/Type3.java"))
+                // « Type3 » est ambigu (plusieurs Type3.java) : la source est rejetée, sans repli sur java_types
+                .andExpect(jsonPath("$.flows[0].sources.length()").value(0))
+                .andExpect(jsonPath("$.flows[0].unsourced").value(true))
                 .andExpect(jsonPath("$.attentionPoints[0].sources.length()").value(0))
                 .andExpect(jsonPath("$.attentionPoints[0].unsourced").value(true));
     }
@@ -178,6 +179,8 @@ class JavaAiTest {
     void sourceVerifierRejectsAmbiguousSimpleFileName() {
         TestData.file(jdbc, id, "src/a/Dup.java", 10);
         TestData.file(jdbc, id, "src/b/Dup.java", 10);
+        // même si java_types connaît « Dup », le nom simple ambigu est rejeté (pas de repli)
+        TestData.type(jdbc, id, "app.Dup", "domaine", "src/c/Dup.java", 1, 10, 10, 1, 1, 0, 0);
         SourceVerifier v = new SourceVerifier(jdbc, id);
         assertTrue(v.verify(new SourceRef("Dup.java", 1)).isEmpty());
         var exact = v.verify(new SourceRef("src/b/Dup.java", 2));

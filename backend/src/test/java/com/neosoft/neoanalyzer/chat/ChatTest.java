@@ -280,9 +280,13 @@ class ChatTest {
     @Test
     void countReposQuestionWithFilterFallsBackToSearch() {
         String n = "cr" + System.nanoTime();
-        newAnalysis(n);
+        long an = newAnalysis(n);
+        // « Combien de projets sont en Java ? » est une question factuelle répondue depuis la base
+        jdbc.update("INSERT INTO repo_stack(analysis_id, kind, name, source_file) VALUES (?, 'LANGUAGE', 'Java', 'pom.xml')", an);
         ChatResponse r = chat.ask("Combien de projets sont en Java ?", null);
-        assertFalse(r.answer().contains("dépôt(s) connu(s)"), r.answer());
+        assertEquals("FACT", r.kind());
+        assertTrue(r.answer().contains("projet(s) utilisent") && r.answer().contains(n), r.answer());
+        verifyNoInteractions(llm);
 
         r = chat.ask("Combien de projets gèrent les paiements ?", null);
         assertFalse(r.answer().contains("dépôt(s) connu(s)"), r.answer());

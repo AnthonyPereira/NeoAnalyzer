@@ -361,7 +361,7 @@ public class InventoryQueries {
             return List.of();
         }
         String tech = technology.trim().toLowerCase(Locale.ROOT);
-        Set<String> accepted = acceptedNames(tech);
+        Set<String> accepted = listAcceptedNames(tech);
         List<String> likes = new ArrayList<>();
         List<Object> likeArgs = new ArrayList<>();
         for (String name : accepted) {
@@ -375,14 +375,14 @@ public class InventoryQueries {
         Object[] args = likeArgs.toArray();
         jdbc.query(base + "repo_stack x ON x.analysis_id = l.analysis_id WHERE x.kind <> 'CICD' AND (" + likeClause
                 + ") ORDER BY r.name, x.id", rs -> {
-                    if (matchesTechnology(accepted, rs.getString("tech_name"))) {
+                    if (matchesTechnology(accepted, rs.getString("tech_name"), tech)) {
                         found.putIfAbsent(rs.getLong(2), new TechUsage(rs.getString(1), rs.getLong(2),
                                 rs.getString("version"), rs.getString("source_file")));
                     }
                 }, args);
         jdbc.query(base + "dependencies x ON x.analysis_id = l.analysis_id WHERE (" + likeClause + ") "
                 + "ORDER BY r.name, x.id", rs -> {
-                    if (matchesTechnology(accepted, rs.getString("tech_name"))) {
+                    if (matchesTechnology(accepted, rs.getString("tech_name"), tech)) {
                         found.putIfAbsent(rs.getLong(2), new TechUsage(rs.getString(1), rs.getLong(2),
                                 rs.getString("version"), rs.getString("source_file")));
                     }
@@ -391,7 +391,7 @@ public class InventoryQueries {
     }
 
     /** Noms (en minuscules) qui valident la technologie demandée : elle-même, ses alias, et les alias inverses. */
-    private static Set<String> acceptedNames(String tech) {
+    private static Set<String> listAcceptedNames(String tech) {
         Set<String> accepted = new LinkedHashSet<>();
         accepted.add(tech);
         Set<String> direct = TECH_ALIASES.get(tech);
@@ -407,8 +407,20 @@ public class InventoryQueries {
         return accepted;
     }
 
-    /** Le nom vaut s'il est entier, ou si un de ses segments (séparés par -, _ . / : et espaces) est accepté. */
-    private static boolean matchesTechnology(Set<String> accepted, String name) {
+    /** Segments d'un nom en minuscules, séparés par - _ . / : et espaces. */
+    private static List<String> splitSegments(String s) {
+        List<String> out = new ArrayList<>();
+        for (String segment : s.split("[^a-z0-9#+]+")) {
+            if (!segment.isEmpty()) {
+                out.add(segment);
+            }
+        }
+        return out;
+    }
+
+    /** Le nom vaut s'il est entier, si un de ses segments est accepté, ou si les segments du terme cherché
+     *  apparaissent comme suite consécutive (ex. « spring-boot » dans « spring-boot-starter-web »). */
+    private static boolean matchesTechnology(Set<String> accepted, String name, String tech) {
         if (name == null) {
             return false;
         }
@@ -416,9 +428,18 @@ public class InventoryQueries {
         if (accepted.contains(lower)) {
             return true;
         }
-        for (String segment : lower.split("[^a-z0-9#+]+")) {
-            if (!segment.isEmpty() && accepted.contains(segment)) {
+        List<String> segments = splitSegments(lower);
+        for (String segment : segments) {
+            if (accepted.contains(segment)) {
                 return true;
+            }
+        }
+        List<String> wanted = splitSegments(tech);
+        if (wanted.size() > 1) {
+            for (int i = 0; i + wanted.size() <= segments.size(); i++) {
+                if (segments.subList(i, i + wanted.size()).equals(wanted)) {
+                    return true;
+                }
             }
         }
         return false;

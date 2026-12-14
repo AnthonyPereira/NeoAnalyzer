@@ -82,13 +82,16 @@ public class AnalysisRepository {
                 });
     }
 
-    /** Dépôts dont la dernière analyse est en échec ou incomplète (I25 : relance après changement de config du modèle). */
+    /** Dépôts dont la dernière analyse est en échec, incomplète ou dont des étapes sont ignorées pour « IA non configurée »
+     *  (I25 : relance après changement de config du modèle). */
     public List<Long> findRepoIdsNeedingRestart() {
         return jdbc.queryForList("""
                 SELECT a.repo_id FROM analyses a
                 WHERE a.id IN (SELECT MAX(id) FROM analyses GROUP BY repo_id)
                   AND (a.status IN ('PENDING', 'RUNNING', 'FAILED')
-                    OR EXISTS (SELECT 1 FROM analysis_steps s WHERE s.analysis_id = a.id AND s.status = 'FAILED'))
+                    OR EXISTS (SELECT 1 FROM analysis_steps s WHERE s.analysis_id = a.id AND s.status = 'FAILED')
+                    OR EXISTS (SELECT 1 FROM analysis_steps s WHERE s.analysis_id = a.id
+                        AND s.status = 'SKIPPED' AND s.message = 'IA non configurée'))
                 ORDER BY a.repo_id
                 """, Long.class);
     }
@@ -112,7 +115,7 @@ public class AnalysisRepository {
     }
 
     /** Chemins de clones (local_path) des analyses du dépôt, de la plus récente à la plus ancienne (S1). */
-    public List<Map<String, Object>> clonePaths(long repoId) {
+    public List<Map<String, Object>> findClonePaths(long repoId) {
         return jdbc.queryForList(
                 "SELECT id, local_path FROM analyses WHERE repo_id=? AND local_path IS NOT NULL ORDER BY id DESC",
                 repoId);
@@ -127,7 +130,7 @@ public class AnalysisRepository {
     public Long findReusable(long repoId, String sha, String branch) {
         List<Long> ids = jdbc.queryForList("""
                 SELECT id FROM analyses WHERE repo_id=? AND status='DONE' AND commit_sha=?
-                  AND (branch IS ? OR branch = ?)
+                  AND (branch IS ? OR branch = ?) AND local_path IS NOT NULL
                   AND NOT EXISTS (SELECT 1 FROM analysis_steps s WHERE s.analysis_id = analyses.id AND s.status='FAILED')
                 ORDER BY id DESC LIMIT 1
                 """, Long.class, repoId, sha, branch, branch);

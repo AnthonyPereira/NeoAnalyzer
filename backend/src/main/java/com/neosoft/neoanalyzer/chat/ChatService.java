@@ -62,6 +62,9 @@ public class ChatService {
             "analyse", "analysee", "au", "total", "dans", "la", "base", "actuellement", "ici", "present", "presents", "enregistres",
             "referencies", "existant", "existants", "tu", "ce", "moment", "aujourd");
 
+    /** Mots de liaison derrière « combien de projets … » (« sont en java », « en python »). */
+    private static final Set<String> LINK_WORDS = Set.of("en", "ecrit", "ecrite");
+
     private static final Set<String> STOPWORDS = Set.of("les", "des", "une", "est", "que", "qui", "quoi", "quel", "quels", "quelle",
             "quelles", "dans", "pour", "par", "sur", "avec", "sans", "sont", "etre", "avoir", "fait", "comment", "ou", "ont", "aux",
             "mais", "donc", "car", "cet", "cette", "ces", "son", "ses", "leur", "leurs", "nous", "vous", "ils", "elles", "plus", "moins",
@@ -137,6 +140,12 @@ public class ChatService {
         if ((m = COUNT_REPOS.matcher(q)).matches() && reposRemainderIsNeutral(m.group(1))) {
             return countRepos();
         }
+        if ((m = COUNT_REPOS.matcher(q)).matches()) {
+            ChatResponse byTech = countReposUsingTech(m.group(1));
+            if (byTech != null) {
+                return byTech;
+            }
+        }
         if ((m = MANAGES.matcher(q)).matches()) {
             return whoManages(m.group(1));
         }
@@ -165,6 +174,18 @@ public class ChatService {
             }
         }
         return true;
+    }
+
+    /** « Combien de projets sont en Java ? » : question factuelle répondue depuis la base via reposUsing ;
+     *  null si le reste de phrase ne se réduit pas à un seul terme de technologie. */
+    private ChatResponse countReposUsingTech(String rest) {
+        List<String> words = new ArrayList<>();
+        for (String w : rest.split("[^a-z0-9]+")) {
+            if (!w.isEmpty() && !REPO_FILLER.contains(w) && !LINK_WORDS.contains(w)) {
+                words.add(w);
+            }
+        }
+        return words.size() == 1 ? reposUsing(words.get(0), true) : null;
     }
 
     private static String cleanTech(String x) {
@@ -211,7 +232,10 @@ public class ChatService {
                 rs.getString(4), rs.getString(5), rs.getString(6)});
         String what = sev == null ? "une dépendance vulnérable" : "une dépendance vulnérable de sévérité " + sev;
         if (rows.isEmpty()) {
-            if (!osvChecked(analysisId)) {
+            if (analysisId == null) {
+                return summarizeOsvStatuses(what);
+            }
+            if (!isOsvChecked(analysisId)) {
                 return fact("Dépendances vulnérables : non vérifié — la vérification OSV.dev n'a pas abouti pour cette analyse.",
                         List.of());
             }
@@ -231,10 +255,7 @@ public class ChatService {
     }
 
     /** Vrai si la table ai_results contient une entrée OSV_STATUS marquée checked (sinon : non vérifié). */
-    private boolean osvChecked(Long analysisId) {
-        if (analysisId == null) {
-            return true;
-        }
+    private boolean isOsvChecked(long analysisId) {
         List<String> rows = jdbc.query("SELECT json FROM ai_results WHERE analysis_id = ? AND kind = 'OSV_STATUS' AND item_key = ''",
                 (rs, i) -> rs.getString(1), analysisId);
         if (rows.isEmpty()) {
@@ -247,8 +268,53 @@ public class ChatService {
         }
     }
 
+    /** Question globale (analysisId null) : statut OSV agrégé des dernières analyses terminées,
+     *  distinguant vérifié / non vérifié / partiellement vérifié (aucun « oui » sans vérification). */
+    private ChatResponse summarizeOsvStatuses(String what) {
+        List<Object[]> rows = jdbc.query("SELECT r.name, l.analysis_id, a.json FROM " + LATEST_DONE
+                + " l JOIN repos r ON r.id = l.repo_id LEFT JOIN ai_results a ON a.analysis_id = l.analysis_id "
+                + "AND a.kind = 'OSV_STATUS' AND a.item_key = '' ORDER BY r.name",
+                (rs, i) -> new Object[] {rs.getString(1), rs.getLong(2), rs.getString(3)});
+        List<String> notVerified = new ArrayList<>();
+        List<String> partial = new ArrayList<>();
+        int verified = 0;
+        for (Object[] row : rows) {
+            boolean ok = false;
+            if (row[2] != null) {
+                try {
+                    JsonNode n = mapper.readTree((String) row[2]);
+                    ok = n.path("checked").asBoolean(false);
+                    if (ok && n.path("uncheckedDependencies").asInt(0) > 0) {
+                        partial.add((String) row[0]);
+                        continue;
+                    }
+                } catch (RuntimeException e) {
+                    log.debug("OSV_STATUS illisible : {}", e.getMessage());
+                }
+            }
+            if (ok) {
+                verified++;
+            } else {
+                notVerified.add((String) row[0]);
+            }
+        }
+        if (notVerified.isEmpty() && partial.isEmpty()) {
+            return fact("Aucune application analysée n'a " + what + " (vérification OSV.dev aboutie pour "
+                    + verified + " analyse(s)).", List.of());
+        }
+        StringBuilder sb = new StringBuilder("Dépendances vulnérables : vérification OSV.dev partiellement aboutie ("
+                + verified + "/" + rows.size() + " analyse(s) vérifiée(s)).");
+        if (!partial.isEmpty()) {
+            sb.append(" Dépendances non vérifiées (versions en plage) pour : ").append(String.join(", ", partial)).append('.');
+        }
+        if (!notVerified.isEmpty()) {
+            sb.append(" Non vérifié pour : ").append(String.join(", ", notVerified)).append('.');
+        }
+        return fact(sb.toString(), List.of());
+    }
+
     /** Statut de l'étape « Scan sécurité » pour une analyse, ou null si l'étape n'existe pas. */
-    private String securityStepStatus(long analysisId) {
+    private String findSecurityStepStatus(long analysisId) {
         List<String> l = jdbc.query("SELECT status FROM analysis_steps WHERE analysis_id = ? AND step = ?",
                 (rs, i) -> rs.getString(1), analysisId, "Scan sécurité");
         return l.isEmpty() ? null : l.get(0);
@@ -374,7 +440,7 @@ public class ChatService {
         Integer total = jdbc.queryForObject("SELECT count(*) FROM findings WHERE analysis_id = ? AND category = 'SECURITY'" + filter,
                 Integer.class, analysisId);
         if (total == null || total == 0) {
-            String step = securityStepStatus(analysisId);
+            String step = findSecurityStepStatus(analysisId);
             if (!"DONE".equals(step)) {
                 return fact("Failles : non vérifié — l'étape « Scan sécurité » n'a pas abouti pour cette analyse.", List.of());
             }

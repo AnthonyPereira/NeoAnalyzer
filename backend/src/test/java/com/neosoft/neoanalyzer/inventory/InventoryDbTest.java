@@ -256,6 +256,21 @@ class InventoryDbTest {
     }
 
     @Test
+    void techSearchMatchesConsecutiveSegments() {
+        // I : « spring-boot » retrouve spring-boot-starter-web, « jackson-databind » retrouve jackson-databind
+        jdbc.update("INSERT INTO dependencies(analysis_id, ecosystem, name, version, scope, source_file) "
+                + "VALUES (?, 'Maven', 'org.springframework.boot:spring-boot-starter-web', '3.3.0', 'compile', 'pom.xml')", analysisId);
+        jdbc.update("INSERT INTO dependencies(analysis_id, ecosystem, name, version, scope, source_file) "
+                + "VALUES (?, 'Maven', 'com.fasterxml.jackson.core:jackson-databind', '2.17.0', 'compile', 'pom.xml')", analysisId);
+
+        assertTrue(queries.reposUsing("spring-boot").stream().anyMatch(u -> u.analysisId() == analysisId));
+        assertTrue(queries.reposUsing("jackson-databind").stream().anyMatch(u -> u.analysisId() == analysisId));
+        assertTrue(queries.reposUsing("boot-starter").stream().anyMatch(u -> u.analysisId() == analysisId));
+        // un terme sans rapport ne remonte rien
+        assertTrue(queries.reposUsing("spring-boot-inexistant").stream().noneMatch(u -> u.analysisId() == analysisId));
+    }
+
+    @Test
     void evidenceIsFilteredAgainstFilesAndJavaTypes() {
         // I14 : les evidence du modèle sont filtrées contre files et java_types
         jdbc.update("INSERT INTO java_types(analysis_id, fqn, package, name, kind, file_path) VALUES (?, 'app.Pay', 'app', 'Pay', 'CLASS', 'src/main/java/app/Pay.java')", analysisId);

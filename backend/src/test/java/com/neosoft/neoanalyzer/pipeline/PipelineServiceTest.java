@@ -70,6 +70,8 @@ class PipelineServiceTest {
     @Autowired
     JdbcTemplate jdbc;
     @Autowired
+    com.neosoft.neoanalyzer.ingest.AnalysisRepository analyses;
+    @Autowired
     com.neosoft.neoanalyzer.ingest.RepoController controller;
     @Autowired
     com.neosoft.neoanalyzer.llm.LlmClient llm;
@@ -113,7 +115,7 @@ class PipelineServiceTest {
                 jdbc.queryForObject("SELECT local_path FROM repos WHERE id=?", String.class, repoId)).toFile())) {
             sha = git.getRepository().findRef("main").getObjectId().getName();
         }
-        jdbc.update("INSERT INTO analyses(repo_id, branch, status, commit_sha) VALUES (?, 'main', 'DONE', ?)", repoId, sha);
+        jdbc.update("INSERT INTO analyses(repo_id, branch, status, commit_sha, local_path) VALUES (?, 'main', 'DONE', ?, 'clone')", repoId, sha);
         long doneId = jdbc.queryForObject("SELECT MAX(id) FROM analyses WHERE repo_id=?", Long.class, repoId);
         jdbc.update("INSERT INTO analysis_steps(analysis_id, step, step_order, status, message) VALUES (?, 'Domaine métier (IA)', 250, 'SKIPPED', 'IA non configurée')", doneId);
 
@@ -157,6 +159,77 @@ class PipelineServiceTest {
         }
         assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM analyses WHERE repo_id=? AND local_path IS NOT NULL",
                 Integer.class, repoId));
+    }
+
+    @Test
+    void restartListIncludesLlmSkippedAnalyses() throws Exception {
+        // I25 : la dernière analyse DONE dont une étape a été ignorée pour « IA non configurée » doit être relancée
+        long repoId = newGitRepo("class F {\n}\n");
+        jdbc.update("INSERT INTO analyses(repo_id, branch, status) VALUES (?, 'main', 'DONE')", repoId);
+        long id = jdbc.queryForObject("SELECT MAX(id) FROM analyses WHERE repo_id=?", Long.class, repoId);
+        jdbc.update("INSERT INTO analysis_steps(analysis_id, step, step_order, status, message) "
+                + "VALUES (?, 'Domaine métier (IA)', 250, 'SKIPPED', 'IA non configurée')", id);
+        assertTrue(analyses.findRepoIdsNeedingRestart().contains(repoId));
+
+        // un saut pour une autre raison ne déclenche pas de relance
+        long repoId2 = newGitRepo("class G {\n}\n");
+        jdbc.update("INSERT INTO analyses(repo_id, branch, status) VALUES (?, 'main', 'DONE')", repoId2);
+        long id2 = jdbc.queryForObject("SELECT MAX(id) FROM analyses WHERE repo_id=?", Long.class, repoId2);
+        jdbc.update("INSERT INTO analysis_steps(analysis_id, step, step_order, status, message) "
+                + "VALUES (?, 'Domaine métier (IA)', 250, 'SKIPPED', 'autre raison')", id2);
+        assertFalse(analyses.findRepoIdsNeedingRestart().contains(repoId2));
+    }
+
+    @Test
+    void doesNotReuseAnalysisWithoutLocalClone() throws Exception {
+        // S6 : une analyse réutilisable doit disposer de son clone local
+        long repoId = newGitRepo("class H {\n}\n");
+        String sha;
+        try (Git git = Git.open(java.nio.file.Path.of(
+                jdbc.queryForObject("SELECT local_path FROM repos WHERE id=?", String.class, repoId)).toFile())) {
+            sha = git.getRepository().findRef("main").getObjectId().getName();
+        }
+        jdbc.update("INSERT INTO analyses(repo_id, branch, status, commit_sha) VALUES (?, 'main', 'DONE', ?)", repoId, sha);
+
+        StartResult result = pipeline.startAnalysis(repoId, false);
+        assertFalse(result.reused()); // local_path absent : pas de réutilisation
+        waitDone(((Number) result.analysis().get("id")).longValue());
+    }
+
+    @Test
+    void purgeDeletesClonesWithReadOnlyPacks() throws Exception {
+        // S5 : sous Windows les packs git sont en lecture seule ; le dossier purgé doit disparaître
+        // et local_path n'est oublié qu'en cas de succès.
+        long repoId = newGitRepo("class I {\n}\n");
+        String oldestDir = null;
+        for (int i = 0; i < 4; i++) {
+            StartResult r = pipeline.startAnalysis(repoId, true);
+            assertFalse(r.reused());
+            long id = ((Number) r.analysis().get("id")).longValue();
+            waitDone(id);
+            if (i == 0) {
+                oldestDir = jdbc.queryForObject("SELECT local_path FROM analyses WHERE id=?", String.class, id);
+            }
+            if (i < 3) {
+                Path pack = Path.of(oldestDir != null && i == 0 ? oldestDir
+                        : jdbc.queryForObject("SELECT local_path FROM analyses WHERE id=?", String.class, id),
+                        ".git", "objects", "pack");
+                Files.createDirectories(pack);
+                Path file = pack.resolve("fake.pack");
+                Files.writeString(file, "pack");
+                file.toFile().setWritable(false);
+            }
+        }
+        // la purge suit la fin de l'analyse : on attend que local_path du plus ancien soit oublié
+        long oldestId = jdbc.queryForObject("SELECT MIN(id) FROM analyses WHERE repo_id=?", Long.class, repoId);
+        for (int i = 0; i < 60; i++) {
+            if (jdbc.queryForObject("SELECT local_path FROM analyses WHERE id=?", String.class, oldestId) == null) {
+                break;
+            }
+            Thread.sleep(100);
+        }
+        assertFalse(Files.exists(Path.of(oldestDir)), "le clone en lecture seule doit être supprimé");
+        assertNull(jdbc.queryForObject("SELECT local_path FROM analyses WHERE id=?", String.class, oldestId));
     }
 
     @Test

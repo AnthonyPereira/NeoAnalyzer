@@ -169,7 +169,7 @@ public class PipelineService {
      * Seuls des dossiers situés sous le dossier workspace sont supprimés, jamais un chemin fourni par l'utilisateur.
      */
     private void purgeOldClones(long repoId) {
-        List<Map<String, Object>> rows = analyses.clonePaths(repoId);
+        List<Map<String, Object>> rows = analyses.findClonePaths(repoId);
         int kept = 0;
         for (Map<String, Object> row : rows) {
             String localPath = (String) row.get("local_path");
@@ -185,26 +185,14 @@ public class PipelineService {
             if (!dir.startsWith(workspace)) {
                 continue;
             }
-            deleteRecursively(dir);
-            analyses.clearClone(analysisId);
-        }
-    }
-
-    private static void deleteRecursively(Path dir) {
-        if (!java.nio.file.Files.exists(dir)) {
-            return;
-        }
-        log.info("Purge du clone de l'analyse : {}", dir);
-        try (var paths = java.nio.file.Files.walk(dir)) {
-            paths.sorted(Comparator.reverseOrder()).forEach(p -> {
-                try {
-                    java.nio.file.Files.delete(p);
-                } catch (java.io.IOException e) {
-                    log.warn("Suppression impossible : {}", p);
-                }
-            });
-        } catch (java.io.IOException e) {
-            log.warn("Purge impossible : {}", dir);
+            // Sous Windows, les packs git sont en lecture seule : suppression rendue possible par Cloner.deleteRecursively.
+            // Le chemin n'est oublié que si le dossier a bien été supprimé.
+            try {
+                Cloner.deleteRecursively(dir);
+                analyses.clearClone(analysisId);
+            } catch (java.io.IOException e) {
+                log.warn("Purge impossible : {}", dir);
+            }
         }
     }
 

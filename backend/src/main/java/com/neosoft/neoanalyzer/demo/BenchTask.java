@@ -44,13 +44,13 @@ public class BenchTask implements CommandLineRunner {
 
     /** Vrai si la règle du constat (ou son CWE) correspond au type planté ; l'ordre des mots de la règle est ignoré. */
     static boolean matchesPlanted(String plantedType, String plantedCwe, String rule, String principle) {
-        if (rule != null && sameWords(rule, plantedType)) {
+        if (rule != null && hasSameWords(rule, plantedType)) {
             return true;
         }
         return plantedCwe != null && !plantedCwe.isBlank() && principle != null && principle.toUpperCase(Locale.ROOT).contains(plantedCwe);
     }
 
-    private static boolean sameWords(String a, String b) {
+    private static boolean hasSameWords(String a, String b) {
         List<String> wa = new ArrayList<>(List.of(a.toUpperCase(Locale.ROOT).split("[^A-Z0-9]+")));
         List<String> wb = new ArrayList<>(List.of(b.toUpperCase(Locale.ROOT).split("[^A-Z0-9]+")));
         wa.sort(null);

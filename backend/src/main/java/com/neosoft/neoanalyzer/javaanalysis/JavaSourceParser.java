@@ -592,23 +592,23 @@ public class JavaSourceParser {
             return l != null && r != null ? l + r : null;
         }
         if (e instanceof FieldAccessExpr fa) {
-            return constantValue(fa.getScope().toString(), fa.getNameAsString(), ctx);
+            return resolveConstantValue(fa.getScope().toString(), fa.getNameAsString(), ctx);
         }
         if (e instanceof NameExpr n) {
-            return constantValue(n.getNameAsString(), null, ctx);
+            return resolveConstantValue(n.getNameAsString(), null, ctx);
         }
         return null;
     }
 
     /** B5 : valeur d'une constante static final String du dépôt, ou null si introuvable. */
-    private String constantValue(String qualifier, String field, Entry ctx) {
+    private String resolveConstantValue(String qualifier, String field, Entry ctx) {
         if (field == null) {
             // import statique simple : USERS -> com.acme.ApiPaths.USERS
             for (var imp : ctx.cu().getImports()) {
                 if (imp.isStatic() && !imp.isAsterisk()) {
                     String n = imp.getNameAsString();
                     if (n.endsWith("." + qualifier)) {
-                        return constantValue(n.substring(0, n.lastIndexOf('.')), qualifier, ctx);
+                        return resolveConstantValue(n.substring(0, n.lastIndexOf('.')), qualifier, ctx);
                     }
                 }
             }

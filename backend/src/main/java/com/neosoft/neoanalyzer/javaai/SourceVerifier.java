@@ -25,7 +25,7 @@ public class SourceVerifier {
             fileLines.put(rs.getString(1), rs.getObject(2) == null ? null : rs.getInt(2));
         }, analysisId);
         for (String path : fileLines.keySet()) {
-            String simple = simpleFileName(path);
+            String simple = extractSimpleFileName(path);
             if (simple.endsWith(".java")) {
                 simple = simple.substring(0, simple.length() - 5);
             }
@@ -54,13 +54,17 @@ public class SourceVerifier {
         if (fileLines.containsKey(p)) {
             file = p;
         } else {
-            String base = simpleFileName(p);
+            String base = extractSimpleFileName(p);
             if (base.endsWith(".java")) {
                 base = base.substring(0, base.length() - 5);
             }
-            // Repli par nom simple de fichier : uniquement s'il est unique dans le dépôt, et sans numéro de ligne.
-            String byName = fileBySimpleName.get(base);
-            if (byName != null) {
+            if (fileBySimpleName.containsKey(base)) {
+                // Repli par nom simple de fichier : uniquement s'il est unique dans le dépôt, et sans numéro de ligne.
+                String byName = fileBySimpleName.get(base);
+                if (byName == null) {
+                    // Nom simple ambigu : la source est rejetée, sans repli sur java_types.
+                    return Optional.empty();
+                }
                 file = byName;
                 line = null;
             } else {
@@ -80,7 +84,7 @@ public class SourceVerifier {
         return Optional.of(new SourceRef(file, line));
     }
 
-    private static String simpleFileName(String path) {
+    private static String extractSimpleFileName(String path) {
         int slash = path.lastIndexOf('/');
         return slash >= 0 ? path.substring(slash + 1) : path;
     }
