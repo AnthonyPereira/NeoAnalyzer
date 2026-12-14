@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -39,6 +40,22 @@ public class BenchTask implements CommandLineRunner {
     /** Un constat correspond à une faille plantée s'il est à moins de TOLERANCE lignes. */
     static boolean near(int plantedLine, int findingLine) {
         return Math.abs(plantedLine - findingLine) <= TOLERANCE;
+    }
+
+    /** Vrai si la règle du constat (ou son CWE) correspond au type planté ; l'ordre des mots de la règle est ignoré. */
+    static boolean matchesPlanted(String plantedType, String plantedCwe, String rule, String principle) {
+        if (rule != null && sameWords(rule, plantedType)) {
+            return true;
+        }
+        return plantedCwe != null && !plantedCwe.isBlank() && principle != null && principle.toUpperCase(Locale.ROOT).contains(plantedCwe);
+    }
+
+    private static boolean sameWords(String a, String b) {
+        List<String> wa = new ArrayList<>(List.of(a.toUpperCase(Locale.ROOT).split("[^A-Z0-9]+")));
+        List<String> wb = new ArrayList<>(List.of(b.toUpperCase(Locale.ROOT).split("[^A-Z0-9]+")));
+        wa.sort(null);
+        wb.sort(null);
+        return wa.equals(wb);
     }
 
     private final JdbcTemplate jdbc;
@@ -185,16 +202,20 @@ public class BenchTask implements CommandLineRunner {
         for (JsonNode v : gt.get("vulnerabilities")) {
             total++;
             int line = v.get("line").asInt();
-            Integer n = jdbc.queryForObject("""
-                    SELECT count(*) FROM findings WHERE analysis_id = ? AND category = 'SECURITY' AND file_path = ?
-                    AND start_line BETWEEN ? AND ?""", Integer.class, id, v.get("file").asString(), line - TOLERANCE, line + TOLERANCE);
-            boolean hit = n != null && n > 0;
+            List<Object[]> rows2 = jdbc.query("""
+                    SELECT rule, principle FROM findings WHERE analysis_id = ? AND category = 'SECURITY' AND file_path = ?
+                    AND start_line BETWEEN ? AND ?""", (rs, i) -> new Object[] {rs.getString(1), rs.getString(2)},
+                    id, v.get("file").asString(), line - TOLERANCE, line + TOLERANCE);
+            String type = v.get("type").asString();
+            String cwe = v.path("cwe").asString("");
+            boolean hit = rows2.stream().anyMatch(r -> matchesPlanted(type, cwe, (String) r[0], (String) r[1]));
             detected += hit ? 1 : 0;
             rows.append("| ").append(v.get("id").asString()).append(" | ").append(v.get("type").asString()).append(" | `")
                     .append(v.get("file").asString()).append(':').append(line).append("` | ").append(hit ? "détectée" : "manquée").append(" |\n");
         }
         md.append("- Analyse : ").append(id).append('\n');
-        md.append("- Failles plantées détectées (même fichier, ±" + TOLERANCE + " lignes) : ").append(detected).append(" / ").append(total).append("\n\n");
+        md.append("- Failles plantées détectées (même fichier, ±").append(TOLERANCE)
+                .append(" lignes, règle ou CWE correspondant) : ").append(detected).append(" / ").append(total).append("\n\n");
         md.append("| ID | Type | Emplacement | Résultat |\n|---|---|---|---|\n").append(rows).append('\n');
         md.append("Constats par sévérité :");
         for (String s : List.of("CRITICAL", "HIGH", "MEDIUM", "LOW")) {

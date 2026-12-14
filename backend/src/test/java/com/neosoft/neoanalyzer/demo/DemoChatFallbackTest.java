@@ -120,4 +120,24 @@ class DemoChatFallbackTest {
         fallback(false, 5, true, f).ask("Question ?", null);
         assertEquals("{ pas du json", Files.readString(f));
     }
+
+    @Test
+    void replayRequiresMatchingRepo() throws Exception {
+        Path f = dir.resolve("repo.json");
+        Files.writeString(f, """
+                [{"question":"Où est le paiement ?","analysisRepo":"bankflow","answer":"Dans PaymentService.",
+                  "kind":"FACT","sources":[{"type":"CODE","label":"P","analysisId":1,"filePath":"P.java","line":3}]}]""");
+        when(service.ask(anyString(), any())).thenThrow(new IllegalStateException("boom"));
+        // question connue mais dépôt différent (aucune analyse demandée) : pas de rejeu
+        ChatResponse r = fallback(true, 1, false, f).ask("Où est le paiement ?", null);
+        assertEquals("NOT_FOUND", r.kind());
+        assertEquals(DemoChatFallback.NO_ANSWER, r.answer());
+        // même question, analyse du bon dépôt : rejeu avec analysisId recalculé
+        when(jdbc.queryForList(anyString(), org.mockito.ArgumentMatchers.eq(String.class), org.mockito.ArgumentMatchers.eq(7L)))
+                .thenReturn(List.of("bankflow"));
+        r = fallback(true, 1, false, f).ask("Où est le paiement ?", 7L);
+        assertTrue(r.recorded());
+        assertEquals("Dans PaymentService.", r.answer());
+        assertEquals(7L, r.sources().get(0).analysisId());
+    }
 }
