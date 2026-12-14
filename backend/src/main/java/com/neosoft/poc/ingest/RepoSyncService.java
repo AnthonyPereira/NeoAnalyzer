@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.locks.ReentrantLock;
 
 import org.springframework.stereotype.Service;
 
@@ -33,7 +34,8 @@ public class RepoSyncService {
     private final RepoRepository repos;
     private final JsonMapper mapper;
 
-    private Instant lastAttempt;
+    private final ReentrantLock lock = new ReentrantLock();
+    private volatile Instant lastAttempt;
     private volatile String lastSyncAt;
     private volatile List<String> errors = List.of();
     private volatile RuntimeException lastFailure;
@@ -46,11 +48,25 @@ public class RepoSyncService {
     }
 
     /** La prochaine synchronisation est immédiate. */
-    public synchronized void reset() {
+    public void reset() {
         lastAttempt = null;
     }
 
-    public synchronized void sync(boolean force) {
+    /** Sans force, rend la main si une synchronisation est déjà en cours : la liste en base suffit. */
+    public void sync(boolean force) {
+        if (force) {
+            lock.lock();
+        } else if (!lock.tryLock()) {
+            return;
+        }
+        try {
+            synchronize(force);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private void synchronize(boolean force) {
         Instant now = Instant.now();
         if (!force && lastAttempt != null
                 && Duration.between(lastAttempt, now).getSeconds() < minIntervalSeconds()) {
@@ -62,10 +78,14 @@ public class RepoSyncService {
         RuntimeException gitlabFailure = null;
         // GitHub est toujours synchronisé ; GitLab seulement si un jeton est configuré.
         try {
-            List<GithubRepo> list = github.listRepos().stream()
+            List<GithubRepo> all = github.listRepos();
+            List<GithubRepo> list = all.stream()
                     .filter(r -> isOwnedByAnthony(r.fullName()))
                     .toList();
             upsertAll(list, "GITHUB");
+            if (list.isEmpty() && !all.isEmpty()) {
+                errs.add("GitHub : aucun dépôt du compte AnthonyPereira, vérifiez le jeton.");
+            }
             repos.archiveMissing("GITHUB", list.stream().map(GithubRepo::fullName).toList());
         } catch (RuntimeException e) {
             errs.add("GitHub : " + extractMessage(e));
