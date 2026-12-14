@@ -8,6 +8,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -109,6 +110,29 @@ class RepoSyncServiceTest {
         // règle du projet : les dépôts hors compte AnthonyPereira sont ignorés
         assertThat(repos.findByFullName("other/repo")).isNull();
         assertThat(sync.getStatus().lastSyncAt()).isNotNull();
+        server.verify();
+    }
+
+    @Test
+    void keepsOldLanguagesAndPushedAtWhenLanguagesFail() {
+        // S2 : échec de lecture des langages -> ancienne valeur de languages et ancien pushed_at conservés
+        MockRestServiceServer server = mockServer();
+        jdbc.update(
+                "INSERT INTO repos(full_name, name, source, languages, pushed_at) VALUES ('AnthonyPereira/keep', 'keep', 'GITHUB', '{\"Java\": 42}', '2026-01-01T00:00:00Z')");
+        server.expect(requestTo("https://api.github.com/users/AnthonyPereira/repos?per_page=100&page=1"))
+                .andRespond(withSuccess("""
+                        [{"full_name":"AnthonyPereira/keep","name":"keep","private":false,"default_branch":"main",\
+                        "language":"Java","size":10,"pushed_at":"2026-03-03T00:00:00Z"}]
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://api.github.com/repos/AnthonyPereira/keep/languages"))
+                .andRespond(withServerError());
+
+        sync.sync(true);
+
+        Map<String, Object> repo = repos.findByFullName("AnthonyPereira/keep");
+        assertThat(repo).isNotNull();
+        assertThat((String) repo.get("languages")).isEqualTo("{\"Java\": 42}");
+        assertThat((String) repo.get("pushed_at")).isEqualTo("2026-01-01T00:00:00Z");
         server.verify();
     }
 

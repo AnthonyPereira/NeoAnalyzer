@@ -3,6 +3,7 @@ package com.neosoft.neoanalyzer.pipeline;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
@@ -70,6 +71,93 @@ class PipelineServiceTest {
     JdbcTemplate jdbc;
     @Autowired
     com.neosoft.neoanalyzer.ingest.RepoController controller;
+    @Autowired
+    com.neosoft.neoanalyzer.llm.LlmClient llm;
+
+    /** Crée un dépôt local git avec un commit et l'enregistre ; renvoie son id. */
+    private long newGitRepo(String content) throws Exception {
+        Path src = Files.createTempDirectory("neoanalyzer-src");
+        try (Git git = Git.init().setDirectory(src.toFile()).setInitialBranch("main").call()) {
+            write(src, "src/A.java", content);
+            git.add().addFilepattern(".").call();
+            git.commit().setMessage("init").setAuthor("t", "t@t").setCommitter("t", "t@t").setSign(false).call();
+        }
+        String name = "pipeline-extra-" + System.nanoTime();
+        return repos.upsertLocal(name, src.toString(), "main");
+    }
+
+    @Test
+    void returnsActiveAnalysisInsteadOfCreatingOne() throws Exception {
+        // I23 : une analyse PENDING ou RUNNING pour le même dépôt et la même branche est renvoyée telle quelle.
+        long repoId = newGitRepo("class A {\n}\n");
+        jdbc.update("INSERT INTO analyses(repo_id, branch, status) VALUES (?, 'main', 'PENDING')", repoId);
+        long pendingId = jdbc.queryForObject("SELECT MAX(id) FROM analyses WHERE repo_id=?", Long.class, repoId);
+
+        StartResult result = pipeline.startAnalysis(repoId, true);
+
+        assertTrue(result.reused());
+        assertEquals(pendingId, ((Number) result.analysis().get("id")).longValue());
+        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM analyses WHERE repo_id=?", Integer.class, repoId);
+        assertEquals(1, count);
+        String status = jdbc.queryForObject("SELECT status FROM analyses WHERE id=?", String.class, pendingId);
+        assertEquals("PENDING", status); // aucune nouvelle analyse n'a été démarrée
+    }
+
+    @Test
+    void doesNotReuseAnalysisSkippedWithoutLlmWhenLlmNowConfigured() throws Exception {
+        // I24 : une analyse dont une étape a été ignorée pour « IA non configurée » n'est plus réutilisée
+        // une fois l'IA configurée ; elle l'est toujours tant que l'IA reste non configurée.
+        long repoId = newGitRepo("class B {\n}\n");
+        String sha;
+        try (Git git = Git.open(java.nio.file.Path.of(
+                jdbc.queryForObject("SELECT local_path FROM repos WHERE id=?", String.class, repoId)).toFile())) {
+            sha = git.getRepository().findRef("main").getObjectId().getName();
+        }
+        jdbc.update("INSERT INTO analyses(repo_id, branch, status, commit_sha) VALUES (?, 'main', 'DONE', ?)", repoId, sha);
+        long doneId = jdbc.queryForObject("SELECT MAX(id) FROM analyses WHERE repo_id=?", Long.class, repoId);
+        jdbc.update("INSERT INTO analysis_steps(analysis_id, step, step_order, status, message) VALUES (?, 'Domaine métier (IA)', 250, 'SKIPPED', 'IA non configurée')", doneId);
+
+        assertTrue(pipeline.startAnalysis(repoId, false).reused()); // IA non configurée : réutilisation normale
+
+        llm.reconfigure("http://localhost:1", "cle-factice", "modele-factice", "", true, 60);
+        try {
+            StartResult second = pipeline.startAnalysis(repoId, false);
+            assertFalse(second.reused());
+            waitDone(((Number) second.analysis().get("id")).longValue());
+        } finally {
+            llm.reconfigure("", "", "", "", true, 60);
+        }
+    }
+
+    @Test
+    void keepsOnlyThreeLastClones() throws Exception {
+        // S1 : après analyse réussie, seuls les clones des 3 dernières analyses du dépôt sont conservés.
+        long repoId = newGitRepo("class C {\n}\n");
+        for (int i = 0; i < 5; i++) {
+            StartResult r = pipeline.startAnalysis(repoId, true);
+            assertFalse(r.reused());
+            waitDone(((Number) r.analysis().get("id")).longValue());
+        }
+        List<Long> ids = jdbc.queryForList("SELECT id FROM analyses WHERE repo_id=? ORDER BY id", Long.class, repoId);
+        assertEquals(5, ids.size());
+        String keptDir = jdbc.queryForObject("SELECT local_path FROM analyses WHERE id=?", String.class, ids.get(4));
+        assertNotNull(keptDir);
+        // tous les clones sont bien sous le dossier workspace (aucun chemin utilisateur supprimé)
+        for (Long id : ids) {
+            String dir = jdbc.queryForObject("SELECT local_path FROM analyses WHERE id=?", String.class, id);
+            if (dir != null) {
+                assertTrue(Files.exists(Path.of(dir)), "clone conservé : " + dir);
+            }
+        }
+        for (int i = 0; i < 2; i++) {
+            assertNull(jdbc.queryForObject("SELECT local_path FROM analyses WHERE id=?", String.class, ids.get(i)));
+        }
+        for (int i = 2; i < 5; i++) {
+            assertNotNull(jdbc.queryForObject("SELECT local_path FROM analyses WHERE id=?", String.class, ids.get(i)));
+        }
+        assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM analyses WHERE repo_id=? AND local_path IS NOT NULL",
+                Integer.class, repoId));
+    }
 
     @Test
     void rejectsDotDotName() throws Exception {

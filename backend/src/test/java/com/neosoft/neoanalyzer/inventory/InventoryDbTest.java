@@ -237,6 +237,39 @@ class InventoryDbTest {
     }
 
     @Test
+    void techSearchMatchesWholeNamesOrSegmentsOnly() {
+        // I10 : « Java » ne doit pas remonter JavaScript, « react » ne doit pas remonter reactor-core
+        jdbc.update("INSERT INTO repo_stack(analysis_id, kind, name, source_file) VALUES (?, 'LANGUAGE', 'JavaScript', 'package.json')", analysisId);
+        jdbc.update("INSERT INTO dependencies(analysis_id, ecosystem, name, version, scope, source_file) VALUES (?, 'Maven', 'reactor-core', '3.5.0', 'compile', 'pom.xml')", analysisId);
+
+        // « JavaScript » (nom entier) est trouvé
+        assertTrue(queries.reposUsing("JavaScript").stream().anyMatch(u -> u.analysisId() == analysisId));
+        // mais « Java » ne remonte pas JavaScript, et « react » ne remonte pas reactor-core
+        assertTrue(queries.reposUsing("Java").stream().noneMatch(u -> u.analysisId() == analysisId));
+        assertTrue(queries.reposUsing("react").stream().noneMatch(u -> u.analysisId() == analysisId));
+
+        jdbc.update("INSERT INTO repo_stack(analysis_id, kind, name, source_file) VALUES (?, 'FRAMEWORK', 'React', 'package.json')", analysisId);
+        // un segment entier correspond : « React » est trouvé par « react »
+        assertTrue(queries.reposUsing("react").stream().anyMatch(u -> u.analysisId() == analysisId));
+        // alias : « js » retrouve « JavaScript »
+        assertTrue(queries.reposUsing("js").stream().anyMatch(u -> u.analysisId() == analysisId));
+    }
+
+    @Test
+    void evidenceIsFilteredAgainstFilesAndJavaTypes() {
+        // I14 : les evidence du modèle sont filtrées contre files et java_types
+        jdbc.update("INSERT INTO java_types(analysis_id, fqn, package, name, kind, file_path) VALUES (?, 'app.Pay', 'app', 'Pay', 'CLASS', 'src/main/java/app/Pay.java')", analysisId);
+        RepoProfile before = new RepoProfile("s", "détail", "Banque",
+                List.of("f1"), "HIGH",
+                List.of("src/main/java/app/A.java", "app.Pay", "Pay.java", "invente.txt", "./src/main/java/app/A.java"));
+        RepoProfile after = domainStep.filterEvidence(before, analysisId);
+        assertEquals(List.of("src/main/java/app/A.java", "app.Pay", "Pay.java", "./src/main/java/app/A.java"), after.evidence());
+        // les autres champs sont conservés
+        assertEquals("Banque", after.domain());
+        assertEquals("HIGH", after.confidence());
+    }
+
+    @Test
     void repoWithoutAnalysisHasNullFields() throws Exception {
         String name = "inv-none-" + System.nanoTime();
         jdbc.update("INSERT INTO repos(full_name, name, source) VALUES (?, ?, 'LOCAL')", "test/" + name, name);

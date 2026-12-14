@@ -15,6 +15,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /** Toutes les erreurs de l'API sont renvoyées sous la forme {"error": "message"}. */
 @RestControllerAdvice
@@ -42,6 +43,11 @@ public class ApiExceptionHandler {
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	public ResponseEntity<Map<String, String>> unreadable(HttpMessageNotReadableException e) {
 		return body(HttpStatus.BAD_REQUEST, "Requête invalide : corps JSON illisible");
+	}
+
+	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
+	public ResponseEntity<Map<String, String>> typeMismatch(MethodArgumentTypeMismatchException e) {
+		return body(HttpStatus.BAD_REQUEST, "Requête invalide : paramètre '" + e.getName() + "' invalide");
 	}
 
 	@ExceptionHandler(IllegalArgumentException.class)

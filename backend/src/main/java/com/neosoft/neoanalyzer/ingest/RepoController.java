@@ -189,8 +189,14 @@ public class RepoController {
     @GetMapping("/analyses/{id}/file")
     public Map<String, Object> file(@PathVariable long id, @RequestParam String path) throws IOException {
         Map<String, Object> row = analyses.findRow(id);
-        if (row == null || row.get("local_path") == null) {
+        if (row == null) {
             throw new NoSuchElementException("Analyse introuvable : " + id);
+        }
+        if (row.get("local_path") == null) {
+            // S1 : le clone a été supprimé (rétention des 3 dernières analyses du dépôt).
+            throw new NoSuchElementException(
+                    "Le clone de cette analyse a été purgé (rétention des 3 dernières analyses). "
+                            + "Relancez une analyse pour consulter le code.");
         }
         if (java.util.Arrays.asList(path.split("/")).contains("..") || path.startsWith("/") || path.contains("\\") || path.contains(":")) {
             throw new IllegalArgumentException("Chemin refusé : " + path);
