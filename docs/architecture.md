@@ -234,6 +234,10 @@ Socle (T1) :
 
 Ingestion (T2) :
 - `GET /api/github/me` → `{login, tokenConfigured}` ; 401 `{error}` si token invalide
+- `GET /api/repos/sync-status` → `{lastSyncAt, errors:[...]}` (synchronisation avec les comptes GitHub et GitLab, au plus toutes les 30 s ; 10 min sans jeton GitHub)
+- `GET /api/settings` → réglages courants, les jetons et la clé n'étant signalés que par `githubTokenSet`, `gitlabTokenSet`, `llmApiKeySet`
+- `PUT /api/settings` → `{settings, analysesStarted, warnings}` ; réécrit `.env` et applique à chaud (secret vide = inchangé, `clear*` = supprimé)
+- Un filtre refuse (403) toute requête dont l'en-tête `Host` n'est pas local ; le serveur n'écoute que sur `127.0.0.1`
 - `GET /api/repos?refresh=true|false` → `[{id, fullName, name, private, defaultBranch, mainLanguage, languages, sizeKb, pushedAt, htmlUrl, description, source, latestAnalysis:{id,status,commitSha,finishedAt}|null}]`
 - `POST /api/repos/{id}/analyses?force=false` → `{analysis, reused}` (réutilise si même SHA, E1-06)
 - `POST /api/analyses/batch` body `{repoIds:[...]}` → `[{analysis, reused}]`
