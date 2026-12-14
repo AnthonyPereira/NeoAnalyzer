@@ -163,8 +163,9 @@ class SettingsControllerTest {
                 .andExpect(jsonPath("$.warnings").isArray());
         String env = envContent();
         assertThat(env).contains("LLM_MODEL=standard");
-        assertThat(env).contains("GITHUB_TOKEN=github-token-de-test"); // secret inchangé
-        assertThat(env).contains("GITHUB_USER=AnthonyPereira");
+        // S3 : seules les clés réellement modifiées sont écrites, les secrets inchangés ne sont pas réécrits
+        assertThat(env).doesNotContain("GITHUB_TOKEN");
+        assertThat(env).doesNotContain("GITHUB_USER");
     }
 
     @Test

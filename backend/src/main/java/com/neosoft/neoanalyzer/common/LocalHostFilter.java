@@ -34,7 +34,42 @@ public class LocalHostFilter extends OncePerRequestFilter {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Accès réservé à l'hôte local.");
             return;
         }
+        if (isWriteMethod(request.getMethod()) && !acceptsWrite(request)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    "Requête d'écriture refusée : origine non locale.");
+            return;
+        }
         chain.doFilter(request, response);
+    }
+
+    /** POST, PUT, PATCH et DELETE sont les méthodes qui modifient des données. */
+    private static boolean isWriteMethod(String method) {
+        return "POST".equals(method) || "PUT".equals(method) || "PATCH".equals(method) || "DELETE".equals(method);
+    }
+
+    /**
+     * Pour les écritures : refuse une en-tête Origin présente et non locale, ou Sec-Fetch-Site cross-site.
+     * L'Origin du proxy de développement (http://localhost:4200) reste accepté.
+     */
+    private static boolean acceptsWrite(HttpServletRequest request) {
+        String origin = request.getHeader("Origin");
+        if (origin != null && !origin.isBlank() && !isLocalOrigin(origin)) {
+            return false;
+        }
+        String fetchSite = request.getHeader("Sec-Fetch-Site");
+        return !"cross-site".equalsIgnoreCase(fetchSite);
+    }
+
+    /** Origine locale : scheme http(s) et hôte (sans port) localhost, 127.0.0.1 ou [::1]. */
+    private static boolean isLocalOrigin(String origin) {
+        String o = origin.trim().toLowerCase(Locale.ROOT);
+        if (!o.startsWith("http://") && !o.startsWith("https://")) {
+            return false;
+        }
+        String rest = o.substring(o.indexOf("://") + 3);
+        int slash = rest.indexOf('/');
+        String authority = slash < 0 ? rest : rest.substring(0, slash);
+        return ALLOWED.contains(hostNameOf(authority));
     }
 
     /** Nom d'hôte de l'en-tête Host, sans le port ; null si l'en-tête est absent ou vide. */

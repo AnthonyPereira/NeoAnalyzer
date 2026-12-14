@@ -69,4 +69,29 @@ class FileFilterTest {
         assertFalse(p.contains("src/B.java"));
         assertFalse(p.contains("docs/readme.md"));
     }
+
+    @Test
+    void keepsExcludedDirNamesUnderSourceTree() throws Exception {
+        // I22 : out, build, bin, obj, Temp, Library ne sont pas exclus sous src/main/<langage>/ ou src/test/<langage>/
+        write("src/main/java/out/Kept.java", "class Kept {\n}\n");
+        write("src/main/java/build/C.java", "class C {}\n");
+        write("src/main/kotlin/bin/D.kt", "x");
+        write("src/main/java/org/app/obj/E.java", "class E {}\n");
+        write("src/test/java/Temp/F.java", "class F {}\n");
+        write("src/test/java/Library/G.java", "class G {}\n");
+        // hors des arbres de sources : toujours exclus
+        write("out/H.java", "x");
+        write("build/I.java", "x");
+        write("src/main/bin/J.java", "x");
+        List<String> p = paths("");
+        assertTrue(p.contains("src/main/java/out/Kept.java"));
+        assertTrue(p.contains("src/main/java/build/C.java"));
+        assertTrue(p.contains("src/main/kotlin/bin/D.kt"));
+        assertTrue(p.contains("src/main/java/org/app/obj/E.java"));
+        assertTrue(p.contains("src/test/java/Temp/F.java"));
+        assertTrue(p.contains("src/test/java/Library/G.java"));
+        assertFalse(p.contains("out/H.java"));
+        assertFalse(p.contains("build/I.java"));
+        assertFalse(p.contains("src/main/bin/J.java"));
+    }
 }

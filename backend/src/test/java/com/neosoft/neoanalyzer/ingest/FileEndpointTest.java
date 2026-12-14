@@ -67,4 +67,20 @@ class FileEndpointTest {
         mvc.perform(get("/api/analyses/{id}/file", analysisId).param("path", "nope.txt"))
            .andExpect(status().isNotFound());
     }
+
+    @Test
+    void purgedCloneGivesClearMessage() throws Exception {
+        // S1 : un clone purgé (local_path vidé) renvoie un message clair, pas « analyse introuvable »
+        jdbc.update("UPDATE analyses SET local_path = NULL WHERE id = ?", analysisId);
+        mvc.perform(get("/api/analyses/{id}/file", analysisId).param("path", "src/App.java"))
+           .andExpect(status().isNotFound())
+           .andExpect(jsonPath("$.error", containsString("purgé")));
+    }
+
+    @Test
+    void invalidParameterTypeIs400() throws Exception {
+        // S4 : un paramètre de chemin non convertible renvoie 400, pas 500
+        mvc.perform(get("/api/analyses/{id}/files", "abc"))
+           .andExpect(status().isBadRequest());
+    }
 }

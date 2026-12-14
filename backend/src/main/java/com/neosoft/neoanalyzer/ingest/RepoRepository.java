@@ -66,6 +66,11 @@ public class RepoRepository {
 
     /** Insère ou met à jour un dépôt distant (GITHUB ou GITLAB), en restaurant sa ligne archivée avec le même id. */
     public void upsert(GithubRepo r, String languagesJson, String source) {
+        upsert(r, languagesJson, source, r.pushedAt());
+    }
+
+    /** Variante avec pushedAt imposé (S2 : conservation de l'ancienne valeur en cas d'échec de lecture des langages). */
+    public void upsert(GithubRepo r, String languagesJson, String source, String pushedAt) {
         restoreIfRemoved(r.fullName());
         jdbc.update("""
                 INSERT INTO repos(full_name, name, private, default_branch, main_language, languages, size_kb,
@@ -77,7 +82,7 @@ public class RepoRepository {
                   html_url=excluded.html_url, clone_url=excluded.clone_url, description=excluded.description,
                   source=excluded.source
                 """, r.fullName(), r.name(), r.isPrivate() ? 1 : 0, r.defaultBranch(), r.language(), languagesJson,
-                r.sizeKb(), r.pushedAt(), r.htmlUrl(), r.cloneUrl(), r.description(), source);
+                r.sizeKb(), pushedAt, r.htmlUrl(), r.cloneUrl(), r.description(), source);
     }
 
     public void upsertGithub(GithubRepo r, String languagesJson) {

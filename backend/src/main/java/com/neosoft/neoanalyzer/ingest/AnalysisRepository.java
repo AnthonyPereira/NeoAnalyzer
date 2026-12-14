@@ -82,6 +82,47 @@ public class AnalysisRepository {
                 });
     }
 
+    /** Dépôts dont la dernière analyse est en échec ou incomplète (I25 : relance après changement de config du modèle). */
+    public List<Long> findRepoIdsNeedingRestart() {
+        return jdbc.queryForList("""
+                SELECT a.repo_id FROM analyses a
+                WHERE a.id IN (SELECT MAX(id) FROM analyses GROUP BY repo_id)
+                  AND (a.status IN ('PENDING', 'RUNNING', 'FAILED')
+                    OR EXISTS (SELECT 1 FROM analysis_steps s WHERE s.analysis_id = a.id AND s.status = 'FAILED'))
+                ORDER BY a.repo_id
+                """, Long.class);
+    }
+
+    /** Analyse en cours (PENDING ou RUNNING) pour ce dépôt et cette branche, ou null (I23). */
+    public Long findActive(long repoId, String branch) {
+        List<Long> ids = jdbc.queryForList("""
+                SELECT id FROM analyses WHERE repo_id=? AND status IN ('PENDING','RUNNING')
+                  AND (branch IS ? OR branch = ?)
+                ORDER BY id DESC LIMIT 1
+                """, Long.class, repoId, branch, branch);
+        return ids.isEmpty() ? null : ids.get(0);
+    }
+
+    /** Nombre d'étapes ignorées pour « IA non configurée » dans une analyse (I24). */
+    public int countLlmSkips(long analysisId) {
+        Integer n = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM analysis_steps WHERE analysis_id=? AND status='SKIPPED' AND message='IA non configurée'",
+                Integer.class, analysisId);
+        return n == null ? 0 : n;
+    }
+
+    /** Chemins de clones (local_path) des analyses du dépôt, de la plus récente à la plus ancienne (S1). */
+    public List<Map<String, Object>> clonePaths(long repoId) {
+        return jdbc.queryForList(
+                "SELECT id, local_path FROM analyses WHERE repo_id=? AND local_path IS NOT NULL ORDER BY id DESC",
+                repoId);
+    }
+
+    /** Oublie le chemin du clone d'une analyse purgée (S1). */
+    public void clearClone(long analysisId) {
+        jdbc.update("UPDATE analyses SET local_path=NULL WHERE id=?", analysisId);
+    }
+
     /** Dernière analyse terminée (DONE) du dépôt pour ce SHA et cette branche, ou null. */
     public Long findReusable(long repoId, String sha, String branch) {
         List<Long> ids = jdbc.queryForList("""
