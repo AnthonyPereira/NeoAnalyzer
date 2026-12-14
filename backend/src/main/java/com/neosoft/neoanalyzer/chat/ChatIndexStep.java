@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import com.neosoft.neoanalyzer.common.SecretMasker;
+import com.neosoft.neoanalyzer.security.SecretMasker;
 import com.neosoft.neoanalyzer.llm.LlmCallContext;
 import com.neosoft.neoanalyzer.llm.LlmClient;
 import com.neosoft.neoanalyzer.pipeline.AnalysisContext;
@@ -227,7 +227,7 @@ public class ChatIndexStep implements AnalysisStep {
                     sig.append("\nchamp ").append(m.signature() != null ? m.signature() : m.name());
                 }
             }
-            out.add(new Chunk("CODE", t.fqn(), t.file(), t.start(), t.end(), mask(truncate(sig.toString(), 2500))));
+            out.add(new Chunk("CODE", t.fqn(), t.file(), t.start(), t.end(), mask(t.file(), truncate(sig.toString(), 2500))));
             for (MemberRow m : ms) {
                 if (!"METHOD".equals(m.kind()) && !"CONSTRUCTOR".equals(m.kind())) {
                     continue;
@@ -243,7 +243,7 @@ public class ChatIndexStep implements AnalysisStep {
                     body.append(m.signature());
                 }
                 out.add(new Chunk("CODE", t.fqn() + "#" + m.name(), t.file(), m.start() > 0 ? m.start() : t.start(),
-                        m.end() > 0 ? m.end() : t.end(), mask(truncate(body.toString(), MAX_METHOD_CHARS))));
+                        m.end() > 0 ? m.end() : t.end(), mask(t.file(), truncate(body.toString(), MAX_METHOD_CHARS))));
             }
         }
     }
@@ -276,7 +276,7 @@ public class ChatIndexStep implements AnalysisStep {
                 if (text.isBlank()) {
                     continue;
                 }
-                out.add(new Chunk("CODE", path, path, from + 1, to, mask(text)));
+                out.add(new Chunk("CODE", path, path, from + 1, to, mask(path, text)));
             }
         }
     }
@@ -284,10 +284,10 @@ public class ChatIndexStep implements AnalysisStep {
     private List<String> readLines(Path dir, String rel) {
         // le texte complet est masqué avant tout découpage (un secret ne peut pas être coupé entre deux blocs)
         try {
-            return mask(Files.readString(dir.resolve(rel), StandardCharsets.UTF_8)).lines().toList();
+            return mask(rel, Files.readString(dir.resolve(rel), StandardCharsets.UTF_8)).lines().toList();
         } catch (Exception e) {
             try {
-                return mask(Files.readString(dir.resolve(rel), StandardCharsets.ISO_8859_1)).lines().toList();
+                return mask(rel, Files.readString(dir.resolve(rel), StandardCharsets.ISO_8859_1)).lines().toList();
             } catch (Exception e2) {
                 return List.of();
             }
@@ -357,6 +357,10 @@ public class ChatIndexStep implements AnalysisStep {
 
     private static String mask(String s) {
         return SecretMasker.maskInText(s);
+    }
+
+    private static String mask(String path, String s) {
+        return SecretMasker.maskInText(s, path);
     }
 
     private static String truncate(String s, int max) {

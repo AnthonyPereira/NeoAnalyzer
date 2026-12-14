@@ -22,6 +22,7 @@ import com.neosoft.neoanalyzer.ingest.Cloner;
 import com.neosoft.neoanalyzer.ingest.FileFilter;
 import com.neosoft.neoanalyzer.ingest.FileFilter.FileInfo;
 import com.neosoft.neoanalyzer.ingest.RepoRepository;
+import com.neosoft.neoanalyzer.llm.LlmClient;
 
 import jakarta.annotation.PreDestroy;
 
@@ -39,6 +40,7 @@ public class PipelineService {
     private final Cloner cloner;
     private final FileFilter filter;
     private final ObjectProvider<AnalysisStep> stepBeans;
+    private final LlmClient llm;
     private final Path workspace;
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "analysis-pipeline");
@@ -47,13 +49,14 @@ public class PipelineService {
     });
 
     public PipelineService(RepoRepository repos, AnalysisRepository analyses, Cloner cloner, FileFilter filter,
-                           ObjectProvider<AnalysisStep> stepBeans,
+                           ObjectProvider<AnalysisStep> stepBeans, LlmClient llm,
                            @Value("${NEOANALYZER_WORKSPACE_DIR:../workspace}") String workspaceDir) {
         this.repos = repos;
         this.analyses = analyses;
         this.cloner = cloner;
         this.filter = filter;
         this.stepBeans = stepBeans;
+        this.llm = llm;
         this.workspace = Path.of(workspaceDir).toAbsolutePath().normalize();
     }
 
@@ -67,17 +70,23 @@ public class PipelineService {
         executor.shutdownNow();
     }
 
-    public StartResult startAnalysis(long repoId, boolean force) {
+    public synchronized StartResult startAnalysis(long repoId, boolean force) {
         Map<String, Object> repo = repos.findById(repoId);
         if (repo == null) {
             throw new NoSuchElementException("Dépôt introuvable : " + repoId);
         }
         String branch = branchOf(repo);
+        // I23 : une seule analyse à la fois par dépôt et branche.
+        Long active = analyses.findActive(repoId, branch);
+        if (active != null) {
+            return new StartResult(analyses.detail(active), true);
+        }
         if (!force) {
             try {
                 String sha = cloner.remoteSha(urlOf(repo), branch);
                 Long reusable = analyses.findReusable(repoId, sha, branch);
-                if (reusable != null) {
+                // I24 : on ne réutilise pas une analyse dont l'IA a été ignorée si l'IA est maintenant configurée.
+                if (reusable != null && !(llm.isConfigured() && analyses.countLlmSkips(reusable) > 0)) {
                     return new StartResult(analyses.detail(reusable), true);
                 }
             } catch (Exception e) {
@@ -152,6 +161,39 @@ public class PipelineService {
             }
         }
         analyses.finish(id, "DONE", null);
+        purgeOldClones(repoId);
+    }
+
+    /**
+     * S1 : après une analyse réussie, seuls les clones des 3 dernières analyses du dépôt sont conservés.
+     * Seuls des dossiers situés sous le dossier workspace sont supprimés, jamais un chemin fourni par l'utilisateur.
+     */
+    private void purgeOldClones(long repoId) {
+        List<Map<String, Object>> rows = analyses.findClonePaths(repoId);
+        int kept = 0;
+        for (Map<String, Object> row : rows) {
+            String localPath = (String) row.get("local_path");
+            if (localPath == null || localPath.isBlank()) {
+                continue;
+            }
+            if (kept < 3) {
+                kept++;
+                continue;
+            }
+            long analysisId = ((Number) row.get("id")).longValue();
+            Path dir = Path.of(localPath).toAbsolutePath().normalize();
+            if (!dir.startsWith(workspace)) {
+                continue;
+            }
+            // Sous Windows, les packs git sont en lecture seule : suppression rendue possible par Cloner.deleteRecursively.
+            // Le chemin n'est oublié que si le dossier a bien été supprimé.
+            try {
+                Cloner.deleteRecursively(dir);
+                analyses.clearClone(analysisId);
+            } catch (java.io.IOException e) {
+                log.warn("Purge impossible : {}", dir);
+            }
+        }
     }
 
     private static String message(Throwable t) {

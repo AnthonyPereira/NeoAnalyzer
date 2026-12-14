@@ -13,6 +13,7 @@ final class Cvss {
         if (vector == null || !(vector.startsWith("CVSS:3.0/") || vector.startsWith("CVSS:3.1/"))) {
             return null;
         }
+        boolean v31 = vector.startsWith("CVSS:3.1/");
         Map<String, String> m = new HashMap<>();
         for (String part : vector.split("/")) {
             int i = part.indexOf(':');
@@ -38,7 +39,9 @@ final class Cvss {
             };
             double ui = "N".equals(m.get("UI")) ? 0.85 : 0.62;
             double iss = 1 - (1 - cia(m.get("C"))) * (1 - cia(m.get("I"))) * (1 - cia(m.get("A")));
-            double impact = changed ? 7.52 * (iss - 0.029) - 3.25 * Math.pow(iss - 0.02, 15) : 6.42 * iss;
+            // portée modifiée : formule CVSS:3.1 (exposant 13, base iss*0.9731) ; les vecteurs 3.0 gardent la formule 3.0
+            double impact = changed ? (v31 ? 7.52 * (iss - 0.029) - 3.25 * Math.pow(iss * 0.9731 - 0.02, 13)
+                    : 7.52 * (iss - 0.029) - 3.25 * Math.pow(iss - 0.02, 15)) : 6.42 * iss;
             double exploit = 8.22 * av * ac * pr * ui;
             if (impact <= 0) {
                 return 0.0;

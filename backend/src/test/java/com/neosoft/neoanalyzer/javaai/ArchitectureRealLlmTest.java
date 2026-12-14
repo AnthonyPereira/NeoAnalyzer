@@ -31,7 +31,7 @@ class ArchitectureRealLlmTest {
     @Autowired ImportantClassesStep important;
 
     static Path dir() {
-        return Path.of("../workspace/gt/ecommerce");
+        return Path.of(System.getenv().getOrDefault("NEOANALYZER_GT_DIR", "../workspace/gt") + "/ecommerce");
     }
 
     static boolean dirPresent() {

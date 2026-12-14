@@ -71,7 +71,8 @@ public class FileFilter {
                 if (dir.equals(root)) {
                     return FileVisitResult.CONTINUE;
                 }
-                if (EXCLUDED_DIRS.contains(dir.getFileName().toString()) || matchesExtra(root.relativize(dir))) {
+                Path rel = root.relativize(dir);
+                if (isExcludedDir(rel) || matchesExtra(rel)) {
                     return FileVisitResult.SKIP_SUBTREE;
                 }
                 return FileVisitResult.CONTINUE;
@@ -92,6 +93,30 @@ public class FileFilter {
         });
         out.sort((a, b) -> a.path().compareTo(b.path()));
         return out;
+    }
+
+    /** Répertoire exclu, sauf s'il se trouve sous src/main/<langage>/ ou src/test/<langage>/ (I22). */
+    private boolean isExcludedDir(Path rel) {
+        if (!EXCLUDED_DIRS.contains(rel.getFileName().toString())) {
+            return false;
+        }
+        return !isUnderSourceTree(rel);
+    }
+
+    /** Vrai si le chemin relatif (dont le dernier segment est le dossier concerné) passe par src/main/<x>/ ou src/test/<x>/<y>/. */
+    static boolean isUnderSourceTree(Path rel) {
+        List<String> parts = new ArrayList<>();
+        for (int i = 0; i < rel.getNameCount(); i++) {
+            parts.add(rel.getName(i).toString());
+        }
+        int dirIndex = parts.size() - 1;
+        for (int i = 0; i <= dirIndex - 3; i++) {
+            if ("src".equals(parts.get(i)) && i + 1 < dirIndex
+                    && ("main".equals(parts.get(i + 1)) || "test".equals(parts.get(i + 1)))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean matchesExtra(Path rel) {

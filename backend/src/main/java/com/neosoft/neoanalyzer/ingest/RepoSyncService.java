@@ -129,7 +129,7 @@ public class RepoSyncService {
         return lastFailure;
     }
 
-    /** Upsert de chaque dépôt ; les langages ne sont redemandés que si nécessaire. */
+    /** Upsert de chaque dépôt ; les langages ne sont redemandés que si nécessaire (S2 : échec = anciennes valeurs conservées). */
     private void upsertAll(List<GithubRepo> list, String source) {
         for (GithubRepo r : list) {
             Map<String, Object> existing = repos.findByFullName(r.fullName());
@@ -141,11 +141,18 @@ public class RepoSyncService {
                             ? github.languages(r.fullName())
                             : gitlab.fetchLanguages(r.fullName(), r.sizeKb());
                     languages = mapper.writeValueAsString(langs);
+                    repos.upsert(r, languages, source);
                 } catch (RuntimeException e) {
-                    languages = null; // en cas d'échec, on stocke null au lieu de l'ancienne valeur
+                    // S2 : échec de lecture des langages -> on garde l'ancienne valeur et l'ancien pushedAt.
+                    if (existing != null) {
+                        repos.upsert(r, languages, source, pushedAt);
+                    } else {
+                        repos.upsert(r, null, source);
+                    }
                 }
+            } else {
+                repos.upsert(r, languages, source);
             }
-            repos.upsert(r, languages, source);
         }
     }
 

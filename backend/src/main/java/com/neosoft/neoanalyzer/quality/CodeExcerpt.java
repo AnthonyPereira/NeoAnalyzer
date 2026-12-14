@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import com.neosoft.neoanalyzer.common.SecretMasker;
+import com.neosoft.neoanalyzer.security.SecretMasker;
 
 /** Extrait de code lu dans le clone local : secrets masqués, taille bornée, lecture seule. */
 final class CodeExcerpt {
@@ -29,7 +29,7 @@ final class CodeExcerpt {
                 return ""; // lien symbolique sortant du dépôt
             }
             // masquage du texte complet avant découpage en lignes
-            String text = SecretMasker.maskInText(Files.readString(file, StandardCharsets.UTF_8));
+            String text = SecretMasker.maskInText(Files.readString(file, StandardCharsets.UTF_8), filePath);
             String[] lines = text.split("\r?\n", -1);
             int s = Math.max(1, (start == null ? 1 : start) - margin);
             int e = Math.min(lines.length, (end == null ? s : end) + margin);

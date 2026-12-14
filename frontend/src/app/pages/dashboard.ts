@@ -31,13 +31,20 @@ import { objEntries } from '../core/util';
             </tbody></table></div>
           </section>
         </div>
-      } @else { <p class="muted">Chargement…</p> }
+      } @else if (error()) { <div class="alert" role="alert">Tableau de bord indisponible.</div> } @else { <p class="muted">Chargement…</p> }
     </div>
   `,
 })
 export class DashboardPage {
   readonly d = signal<Dashboard | null>(null);
-  constructor() { inject(ApiService).dashboard().subscribe({ next: (d) => this.d.set(d), error: () => undefined }); }
+  readonly error = signal(false);
+  readonly loaded = signal(false);
+  constructor() {
+    inject(ApiService).dashboard().subscribe({
+      next: (d) => { this.d.set(d); this.error.set(false); this.loaded.set(true); },
+      error: () => { this.d.set(null); this.error.set(true); },
+    });
+  }
   entries = objEntries;
   keys(o: Record<string, number>) { return Object.keys(o ?? {}).length; }
   pct(v: number, o: Record<string, number>) { const max = Math.max(1, ...Object.values(o)); return (v / max) * 100; }

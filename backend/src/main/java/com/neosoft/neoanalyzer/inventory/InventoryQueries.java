@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-import com.neosoft.neoanalyzer.common.NotFoundException;
+import com.neosoft.neoanalyzer.web.NotFoundException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -184,7 +184,7 @@ public class InventoryQueries {
 
     // ---------------------------------------------------------------- catalogue
 
-    public List<Map<String, Object>> catalog() {
+    public List<Map<String, Object>> listCatalog() {
         Map<Long, int[]> counts = severityCounts();
         List<Map<String, Object>> out = new ArrayList<>();
         List<Map<String, Object>> rows = jdbc.queryForList("""
@@ -229,7 +229,7 @@ public class InventoryQueries {
         List<Map<String, Object>> nodes = new ArrayList<>();
         List<Map<String, String>> edges = new ArrayList<>();
         Set<String> techIds = new LinkedHashSet<>();
-        for (Map<String, Object> app : catalog()) {
+        for (Map<String, Object> app : listCatalog()) {
             String appId = "app:" + app.get("repoId");
             Map<String, Object> n = new LinkedHashMap<>();
             n.put("id", appId);
@@ -339,23 +339,109 @@ public class InventoryQueries {
 
     // ---------------------------------------------------------------- « quels projets utilisent X ? »
 
+    /** Alias de technologies : la requête (en minuscules) correspond aussi à ces noms ou segments. */
+    private static final Map<String, Set<String>> TECH_ALIASES = Map.ofEntries(
+            Map.entry("java", Set.of("java")),
+            Map.entry("javascript", Set.of("javascript", "js")),
+            Map.entry("typescript", Set.of("typescript", "ts")),
+            Map.entry("js", Set.of("javascript", "js")),
+            Map.entry("ts", Set.of("typescript", "ts")),
+            Map.entry("react", Set.of("react", "reactjs")),
+            Map.entry("reactjs", Set.of("react", "reactjs")),
+            Map.entry("spring", Set.of("spring", "springframework")),
+            Map.entry("springframework", Set.of("spring", "springframework")),
+            Map.entry("angular", Set.of("angular", "angularjs")),
+            Map.entry("node", Set.of("node", "nodejs")),
+            Map.entry("nodejs", Set.of("node", "nodejs")),
+            Map.entry("csharp", Set.of("c#", "csharp", "c sharp")));
+
     /** Dépôts (dernière analyse terminée) dont la stack ou les dépendances directes contiennent la technologie. */
     public List<TechUsage> reposUsing(String technology) {
         if (technology == null || technology.isBlank()) {
             return List.of();
         }
-        String like = "%" + technology.trim().toLowerCase(Locale.ROOT).replace("%", "").replace("_", "\\_") + "%";
+        String tech = technology.trim().toLowerCase(Locale.ROOT);
+        Set<String> accepted = listAcceptedNames(tech);
+        List<String> likes = new ArrayList<>();
+        List<Object> likeArgs = new ArrayList<>();
+        for (String name : accepted) {
+            likes.add("lower(x.name) LIKE ? ESCAPE '\\'");
+            likeArgs.add("%" + name.replace("%", "").replace("_", "\\_") + "%");
+        }
+        String likeClause = String.join(" OR ", likes);
         Map<Long, TechUsage> found = new LinkedHashMap<>();
-        String base = "SELECT r.name, l.analysis_id, x.version, x.source_file FROM (" + LATEST_DONE
+        String base = "SELECT r.name, l.analysis_id, x.name AS tech_name, x.version, x.source_file FROM (" + LATEST_DONE
                 + ") l JOIN repos r ON r.id = l.repo_id JOIN ";
-        jdbc.query(base + "repo_stack x ON x.analysis_id = l.analysis_id WHERE x.kind <> 'CICD' "
-                + "AND lower(x.name) LIKE ? ESCAPE '\\' ORDER BY r.name, x.id", rs -> {
-                    found.putIfAbsent(rs.getLong(2), new TechUsage(rs.getString(1), rs.getLong(2), rs.getString(3), rs.getString(4)));
-                }, like);
-        jdbc.query(base + "dependencies x ON x.analysis_id = l.analysis_id WHERE lower(x.name) LIKE ? ESCAPE '\\' "
+        Object[] args = likeArgs.toArray();
+        jdbc.query(base + "repo_stack x ON x.analysis_id = l.analysis_id WHERE x.kind <> 'CICD' AND (" + likeClause
+                + ") ORDER BY r.name, x.id", rs -> {
+                    if (matchesTechnology(accepted, rs.getString("tech_name"), tech)) {
+                        found.putIfAbsent(rs.getLong(2), new TechUsage(rs.getString(1), rs.getLong(2),
+                                rs.getString("version"), rs.getString("source_file")));
+                    }
+                }, args);
+        jdbc.query(base + "dependencies x ON x.analysis_id = l.analysis_id WHERE (" + likeClause + ") "
                 + "ORDER BY r.name, x.id", rs -> {
-                    found.putIfAbsent(rs.getLong(2), new TechUsage(rs.getString(1), rs.getLong(2), rs.getString(3), rs.getString(4)));
-                }, like);
+                    if (matchesTechnology(accepted, rs.getString("tech_name"), tech)) {
+                        found.putIfAbsent(rs.getLong(2), new TechUsage(rs.getString(1), rs.getLong(2),
+                                rs.getString("version"), rs.getString("source_file")));
+                    }
+                }, args);
         return new ArrayList<>(found.values());
+    }
+
+    /** Noms (en minuscules) qui valident la technologie demandée : elle-même, ses alias, et les alias inverses. */
+    private static Set<String> listAcceptedNames(String tech) {
+        Set<String> accepted = new LinkedHashSet<>();
+        accepted.add(tech);
+        Set<String> direct = TECH_ALIASES.get(tech);
+        if (direct != null) {
+            accepted.addAll(direct);
+        }
+        for (Map.Entry<String, Set<String>> e : TECH_ALIASES.entrySet()) {
+            if (e.getValue().contains(tech)) {
+                accepted.add(e.getKey());
+                accepted.addAll(e.getValue());
+            }
+        }
+        return accepted;
+    }
+
+    /** Segments d'un nom en minuscules, séparés par - _ . / : et espaces. */
+    private static List<String> splitSegments(String s) {
+        List<String> out = new ArrayList<>();
+        for (String segment : s.split("[^a-z0-9#+]+")) {
+            if (!segment.isEmpty()) {
+                out.add(segment);
+            }
+        }
+        return out;
+    }
+
+    /** Le nom vaut s'il est entier, si un de ses segments est accepté, ou si les segments du terme cherché
+     *  apparaissent comme suite consécutive (ex. « spring-boot » dans « spring-boot-starter-web »). */
+    private static boolean matchesTechnology(Set<String> accepted, String name, String tech) {
+        if (name == null) {
+            return false;
+        }
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (accepted.contains(lower)) {
+            return true;
+        }
+        List<String> segments = splitSegments(lower);
+        for (String segment : segments) {
+            if (accepted.contains(segment)) {
+                return true;
+            }
+        }
+        List<String> wanted = splitSegments(tech);
+        if (wanted.size() > 1) {
+            for (int i = 0; i + wanted.size() <= segments.size(); i++) {
+                if (segments.subList(i, i + wanted.size()).equals(wanted)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

@@ -163,6 +163,23 @@ class MermaidRendererTest {
     }
 
     @Test
+    void interfaceJumpDoesNotConsumeDepth() {
+        // I18 : chaîne Ctl -> A -> B -> C -> D -> Port (interface) -> Impl -> Final à la limite de profondeur
+        java.util.ArrayList<CallRow> calls = new java.util.ArrayList<>();
+        String[] chain = { "a.Ctl", "a.A", "a.B", "a.C", "a.D" };
+        for (int i = 0; i < chain.length - 1; i++) {
+            calls.add(new CallRow(chain[i], "m", chain[i + 1], "m", "f", i + 1, true));
+        }
+        calls.add(new CallRow("a.D", "m", "a.Port", "m", "f", 5, true));
+        // saut interface -> implémentation généré par JavaQueries.callChain (non résolu, même méthode)
+        calls.add(new CallRow("a.Port", "m", "a.Impl", "m", "f", 5, false));
+        calls.add(new CallRow("a.Impl", "m", "a.Final", "m", "f", 6, true));
+        var s = MermaidRenderer.sequence("GET", "/x", "a.Ctl", "m", calls);
+        assertTrue(s.mermaid().contains("c_a_Port->>c_a_Impl"), s.mermaid());
+        assertTrue(s.mermaid().contains("c_a_Impl->>c_a_Final"), s.mermaid());
+    }
+
+    @Test
     void packageDiagramIgnoresEdgesToUnknownPackages() {
         var r = MermaidRenderer.packageDiagram(List.of("x.a", "x.b"), List.of(
                 new PackageEdge("x.a", "x.b", 1), new PackageEdge("x.a", "", 2)), List.of());

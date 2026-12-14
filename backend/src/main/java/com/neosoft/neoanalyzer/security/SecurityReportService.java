@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import com.neosoft.neoanalyzer.common.NotFoundException;
+import com.neosoft.neoanalyzer.web.NotFoundException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
@@ -81,6 +81,8 @@ public class SecurityReportService {
         out.put("checked", n.path("checked").asBoolean(false));
         out.put("checkedAt", n.path("checkedAt").isMissingNode() || n.path("checkedAt").isNull() ? null : n.path("checkedAt").asString());
         out.put("error", n.path("error").isMissingNode() || n.path("error").isNull() ? null : n.path("error").asString());
+        out.put("uncheckedDependencies", n.path("uncheckedDependencies").asInt(0));
+        out.put("rangeVersions", n.path("rangeVersions").asInt(0));
         return out;
     }
 
@@ -217,6 +219,20 @@ public class SecurityReportService {
         if (!Boolean.TRUE.equals(check.get("checked"))) {
             md.append("**Vérification OSV non effectuée**").append(check.get("error") == null ? "" : " : " + cell(check.get("error")))
                     .append("\n\n");
+        } else {
+            int unchecked = check.get("uncheckedDependencies") instanceof Number n ? n.intValue() : 0;
+            int rangeVersions = check.get("rangeVersions") instanceof Number n ? n.intValue() : 0;
+            if (unchecked > 0) {
+                md.append("**Attention** : ").append(unchecked)
+                        .append(" dépendance(s) non vérifiée(s) auprès d'OSV.dev (version absente ou plage non exploitable).\n\n");
+            }
+            if (rangeVersions > 0) {
+                md.append("**Attention** : ").append(rangeVersions)
+                        .append(" version(s) déduite(s) d'une plage (ex. ^1.2.3) : le résultat peut être approximatif.\n\n");
+            }
+            if (check.get("error") != null) {
+                md.append("**Attention** : ").append(cell(check.get("error"))).append("\n\n");
+            }
         }
         if (vulns.isEmpty()) {
             if (Boolean.TRUE.equals(check.get("checked"))) {

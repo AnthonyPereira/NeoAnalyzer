@@ -78,6 +78,20 @@ public class JavaMetricsStep implements AnalysisStep {
         Map<String, String> pkgOf = new HashMap<>();
         types.forEach(t -> pkgOf.put(t.fqn(), t.pkg() == null ? "" : t.pkg()));
 
+        // S14 : les types imbriqués sont rattachés à leur type englobant avant la recherche de cycles
+        Map<String, String> topLevel = new HashMap<>();
+        for (TypeRow t : types) {
+            int i = t.fqn().lastIndexOf('.');
+            while (i > 0) {
+                String p = t.fqn().substring(0, i);
+                if (pkgOf.containsKey(p)) {
+                    topLevel.put(t.fqn(), p);
+                    break;
+                }
+                i = p.lastIndexOf('.');
+            }
+        }
+
         // membres : nombre de méthodes et complexité par type
         Map<Long, int[]> perType = new HashMap<>();
         jdbc.query("SELECT type_id, kind, complexity FROM java_members WHERE analysis_id = ?", rs -> {
@@ -96,8 +110,10 @@ public class JavaMetricsStep implements AnalysisStep {
         Map<String, Set<String>> in = new HashMap<>();
         Map<String, Integer> pkgWeights = new TreeMap<>();
         jdbc.query("SELECT from_fqn, to_fqn FROM java_deps WHERE analysis_id = ?", rs -> {
-            String f = rs.getString(1);
-            String t = rs.getString(2);
+            String rawF = rs.getString(1);
+            String rawT = rs.getString(2);
+            String f = topLevel.getOrDefault(rawF, rawF);
+            String t = topLevel.getOrDefault(rawT, rawT);
             if (!pkgOf.containsKey(f) || !pkgOf.containsKey(t) || f.equals(t)) {
                 return;
             }

@@ -1,4 +1,4 @@
-package com.neosoft.neoanalyzer.common;
+package com.neosoft.neoanalyzer.web;
 
 /** Ressource introuvable : renvoyée en HTTP 404. */
 public class NotFoundException extends RuntimeException {

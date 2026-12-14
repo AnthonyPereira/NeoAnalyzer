@@ -81,4 +81,9 @@ public final class TokenBudget {
 		Config c = config;
 		return Math.max(0, (int) (c.contextTokens() * 0.9) - c.outputReserve());
 	}
+
+	/** Réserve de tokens pour la réponse du modèle (envoyée comme max_tokens). */
+	public int outputReserve() {
+		return config.outputReserve();
+	}
 }

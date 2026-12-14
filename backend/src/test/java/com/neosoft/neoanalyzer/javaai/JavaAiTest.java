@@ -2,6 +2,7 @@ package com.neosoft.neoanalyzer.javaai;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -114,11 +115,12 @@ class JavaAiTest {
                 .andExpect(jsonPath("$.style").value("Couches"))
                 .andExpect(jsonPath("$.aiGenerated").value(true))
                 .andExpect(jsonPath("$.technologies[0]").value("Spring Boot 3.2"))
-                .andExpect(jsonPath("$.modules[0].sources.length()").value(3 - 1))
-                .andExpect(jsonPath("$.modules[0].sources[1].filePath").value("src/main/java/com/acme/alpha/Type2.java"))
-                .andExpect(jsonPath("$.modules[0].sources[1].line").doesNotExist())
+                .andExpect(jsonPath("$.modules[0].sources.length()").value(1))
+                // « Type2 » est ambigu (plusieurs Type2.java) : la source est rejetée, sans repli sur java_types
                 .andExpect(jsonPath("$.modules[0].unsourced").value(false))
-                .andExpect(jsonPath("$.flows[0].sources[0].filePath").value("src/main/java/com/acme/alpha/Type3.java"))
+                // « Type3 » est ambigu (plusieurs Type3.java) : la source est rejetée, sans repli sur java_types
+                .andExpect(jsonPath("$.flows[0].sources.length()").value(0))
+                .andExpect(jsonPath("$.flows[0].unsourced").value(true))
                 .andExpect(jsonPath("$.attentionPoints[0].sources.length()").value(0))
                 .andExpect(jsonPath("$.attentionPoints[0].unsourced").value(true));
     }
@@ -159,6 +161,32 @@ class JavaAiTest {
         assertEquals(2, n.get("fqns").size());
         assertEquals("com.acme.alpha.Type24", n.get("fqns").get(0).asString());
         assertEquals("Cœur", n.get("rationale").asString());
+    }
+
+    // ------------------------------------------------------------------ SourceVerifier
+
+    @Test
+    void sourceVerifierResolvesUniqueSimpleFileNameWithoutLine() {
+        TestData.file(jdbc, id, "src/other/java/Solo.java", 10);
+        SourceVerifier v = new SourceVerifier(jdbc, id);
+        var ok = v.verify(new SourceRef("Solo.java", 7));
+        assertTrue(ok.isPresent());
+        assertEquals("src/other/java/Solo.java", ok.get().filePath());
+        assertNull(ok.get().line(), "le numéro de ligne est supprimé pour un repli par nom simple");
+    }
+
+    @Test
+    void sourceVerifierRejectsAmbiguousSimpleFileName() {
+        TestData.file(jdbc, id, "src/a/Dup.java", 10);
+        TestData.file(jdbc, id, "src/b/Dup.java", 10);
+        // même si java_types connaît « Dup », le nom simple ambigu est rejeté (pas de repli)
+        TestData.type(jdbc, id, "app.Dup", "domaine", "src/c/Dup.java", 1, 10, 10, 1, 1, 0, 0);
+        SourceVerifier v = new SourceVerifier(jdbc, id);
+        assertTrue(v.verify(new SourceRef("Dup.java", 1)).isEmpty());
+        var exact = v.verify(new SourceRef("src/b/Dup.java", 2));
+        assertTrue(exact.isPresent());
+        assertEquals("src/b/Dup.java", exact.get().filePath());
+        assertEquals(2, exact.get().line());
     }
 
     // ------------------------------------------------------------------ séquence IA

@@ -165,7 +165,8 @@ final class JavaRules {
             if (name.equals("getInstance") && scope.endsWith("Cipher") && !call.getArguments().isEmpty()
                     && call.getArgument(0) instanceof StringLiteralExpr s) {
                 String t = s.asString().toUpperCase(Locale.ROOT);
-                if (t.matches("(?s).*(^|[^A-Z0-9])(DES|RC4|ARCFOUR)([^A-Z0-9]|$).*") || t.contains("ECB") || t.equals("AES")) {
+                boolean ecb = t.contains("ECB") && !t.startsWith("RSA"); // RSA/ECB/OAEP : chiffrement asymétrique correct, pas faible
+                if (t.matches("(?s).*(^|[^A-Z0-9])(DES|RC4|ARCFOUR)([^A-Z0-9]|$).*") || ecb || t.equals("AES")) {
                     out.add(finding(path, lines, "WEAK_CIPHER", "Chiffrement faible ou mode ECB (" + s.asString() + ")",
                             "HIGH", line, end, "CWE-327", null));
                 }
@@ -309,7 +310,8 @@ final class JavaRules {
                 exposed.add(o);
             }
         }
-        boolean sensitive = patterns.stream().anyMatch(JavaRules::sensitive);
+        boolean sensitive = patterns.stream().anyMatch(JavaRules::sensitive)
+                || exposed.stream().anyMatch(o -> sensitive(String.valueOf(o.get("path"))));
         String title = patterns.isEmpty() ? "Requêtes autorisées sans authentification (motifs définis hors de l'appel)"
                 : "Accès sans authentification (permitAll) : " + String.join(", ", patterns);
         String extra = null;
@@ -487,7 +489,7 @@ final class JavaRules {
             }
             ev.append(lines.get(i - 1).stripTrailing());
         }
-        String evidence = Masking.maskAll(ev.toString());
+        String evidence = Masking.maskFile(path, ev.toString());
         if (evidence.length() > 600) {
             evidence = evidence.substring(0, 600) + "…";
         }

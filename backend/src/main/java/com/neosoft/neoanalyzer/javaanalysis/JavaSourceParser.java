@@ -85,6 +85,9 @@ public class JavaSourceParser {
 
     private final Set<String> repoTypes = new HashSet<>();
     private final Map<String, String> layerByFqn = new HashMap<>();
+    private final Map<String, Entry> entryByFqn = new HashMap<>();
+    private final Map<String, Optional<String>> constCache = new HashMap<>();
+    private final Set<String> constResolving = new HashSet<>();
     private final List<Type> types = new ArrayList<>();
     private final Set<Dep> deps = new LinkedHashSet<>();
     private final List<Endpoint> endpoints = new ArrayList<>();
@@ -203,7 +206,9 @@ public class JavaSourceParser {
             errors.add(new ParseError(file, "Type en doublon ignoré : " + fqn));
             return;
         }
-        out.add(new Entry(file, cu, pkg, fqn, td));
+        Entry entry = new Entry(file, cu, pkg, fqn, td);
+        out.add(entry);
+        entryByFqn.put(fqn, entry);
         for (BodyDeclaration<?> m : td.getMembers()) {
             if (m instanceof TypeDeclaration<?> nested) {
                 collect(file, cu, pkg, fqn, nested, out);
@@ -245,18 +250,19 @@ public class JavaSourceParser {
             int i = prefix.lastIndexOf('.');
             prefix = i < 0 ? "" : prefix.substring(0, i);
         }
-        String samePkg = ctx.pkg().isEmpty() ? s : ctx.pkg() + "." + s;
-        if (repoTypes.contains(samePkg)) {
-            return samePkg;
-        }
+        // S15 : les imports explicites sont traités avant le même package ; un type externe n'est pas résolu
         for (var imp : ctx.cu().getImports()) {
-            if (imp.isStatic()) {
+            if (imp.isStatic() || imp.isAsterisk()) {
                 continue;
             }
             String n = imp.getNameAsString();
-            if (!imp.isAsterisk() && (n.equals(s) || n.endsWith("." + s)) && repoTypes.contains(n)) {
-                return n;
+            if (n.equals(s) || n.endsWith("." + s)) {
+                return repoTypes.contains(n) ? n : null;
             }
+        }
+        String samePkg = ctx.pkg().isEmpty() ? s : ctx.pkg() + "." + s;
+        if (repoTypes.contains(samePkg)) {
+            return samePkg;
         }
         for (var imp : ctx.cu().getImports()) {
             if (imp.isAsterisk() && !imp.isStatic() && repoTypes.contains(imp.getNameAsString() + "." + s)) {
@@ -359,7 +365,7 @@ public class JavaSourceParser {
             dep(e.fqn(), r, "IMPLEMENTS");
         }
 
-        String layer = layer(td, ann, kind, isInterface, superNames);
+        String layer = detectLayer(td, ann, kind, isInterface, superNames);
         layerByFqn.put(e.fqn(), layer);
 
         boolean implicitPublic = isInterface || "ANNOTATION".equals(kind);
@@ -367,7 +373,7 @@ public class JavaSourceParser {
         List<String> prefixes = new ArrayList<>();
         if ("CONTROLLER".equals(layer)) {
             prefixes = pathsOf(td.getAnnotations().stream()
-                    .filter(a -> simpleName(a.getNameAsString()).equals("RequestMapping")).findFirst().orElse(null));
+                    .filter(a -> simpleName(a.getNameAsString()).equals("RequestMapping")).findFirst().orElse(null), e);
         }
         if (prefixes.isEmpty()) {
             prefixes = List.of("");
@@ -396,7 +402,7 @@ public class JavaSourceParser {
             } else if (b instanceof MethodDeclaration m) {
                 members.add(new Member("METHOD", m.getNameAsString(), m.getSignature().asString(),
                         m.getType().asString(), visibility(m, implicitPublic), m.isStatic(),
-                        annNames(m.getAnnotations()), line(m, true), line(m, false), complexity(m)));
+                        annNames(m.getAnnotations()), line(m, true), line(m, false), computeComplexity(m)));
                 for (String t : repoTypesIn(e, m.getType())) {
                     dep(e.fqn(), t, "USES");
                 }
@@ -407,7 +413,7 @@ public class JavaSourceParser {
             } else if (b instanceof ConstructorDeclaration c) {
                 members.add(new Member("CONSTRUCTOR", c.getNameAsString(), c.getSignature().asString(), null,
                         visibility(c, false), false, annNames(c.getAnnotations()), line(c, true), line(c, false),
-                        complexity(c)));
+                        computeComplexity(c)));
                 usesOfCallable(e, c);
             }
         }
@@ -450,7 +456,7 @@ public class JavaSourceParser {
         return implicitPublic ? "public" : "package";
     }
 
-    private static String layer(TypeDeclaration<?> td, List<String> ann, String kind, boolean isInterface,
+    private static String detectLayer(TypeDeclaration<?> td, List<String> ann, String kind, boolean isInterface,
                                 List<String> superNames) {
         if (ann.contains("RestController") || ann.contains("Controller")) {
             return "CONTROLLER";
@@ -478,7 +484,7 @@ public class JavaSourceParser {
 
     // ---------------------------------------------------------------- complexité
 
-    static int complexity(Node n) {
+    static int computeComplexity(Node n) {
         int c = 1;
         c += n.findAll(IfStmt.class).size();
         c += n.findAll(ForStmt.class).size();
@@ -507,7 +513,7 @@ public class JavaSourceParser {
             } else {
                 continue;
             }
-            List<String> paths = pathsOf(a);
+            List<String> paths = pathsOf(a, e);
             if (paths.isEmpty()) {
                 paths = List.of("");
             }
@@ -548,30 +554,29 @@ public class JavaSourceParser {
         return null;
     }
 
-    private static List<String> pathsOf(AnnotationExpr a) {
+    private List<String> pathsOf(AnnotationExpr a, Entry ctx) {
         if (a == null) {
             return List.of();
         }
         List<String> res = new ArrayList<>();
-        collectStrings(attr(a, "value", "path"), res);
+        collectStrings(attr(a, "value", "path"), res, ctx);
         return res;
     }
 
-    private static void collectStrings(Expression e, List<String> out) {
+    private void collectStrings(Expression e, List<String> out, Entry ctx) {
         if (e == null) {
             return;
         }
         if (e instanceof ArrayInitializerExpr arr) {
-            arr.getValues().forEach(v -> collectStrings(v, out));
+            arr.getValues().forEach(v -> collectStrings(v, out, ctx));
         } else {
-            String s = constString(e);
-            if (s != null) {
-                out.add(s);
-            }
+            // B5 : constante du dépôt résolue, sinon expression conservée sous la forme {ApiPaths.USERS}
+            String s = resolveConstString(e, ctx);
+            out.add(s != null ? s : "{" + e.toString().trim() + "}");
         }
     }
 
-    private static String constString(Expression e) {
+    private String resolveConstString(Expression e, Entry ctx) {
         if (e instanceof StringLiteralExpr s) {
             return s.asString();
         }
@@ -579,14 +584,72 @@ public class JavaSourceParser {
             return t.asString();
         }
         if (e instanceof EnclosedExpr en) {
-            return constString(en.getInner());
+            return resolveConstString(en.getInner(), ctx);
         }
         if (e instanceof BinaryExpr b && b.getOperator() == BinaryExpr.Operator.PLUS) {
-            String l = constString(b.getLeft());
-            String r = constString(b.getRight());
+            String l = resolveConstString(b.getLeft(), ctx);
+            String r = resolveConstString(b.getRight(), ctx);
             return l != null && r != null ? l + r : null;
         }
+        if (e instanceof FieldAccessExpr fa) {
+            return resolveConstantValue(fa.getScope().toString(), fa.getNameAsString(), ctx);
+        }
+        if (e instanceof NameExpr n) {
+            return resolveConstantValue(n.getNameAsString(), null, ctx);
+        }
         return null;
+    }
+
+    /** B5 : valeur d'une constante static final String du dépôt, ou null si introuvable. */
+    private String resolveConstantValue(String qualifier, String field, Entry ctx) {
+        if (field == null) {
+            // import statique simple : USERS -> com.acme.ApiPaths.USERS
+            for (var imp : ctx.cu().getImports()) {
+                if (imp.isStatic() && !imp.isAsterisk()) {
+                    String n = imp.getNameAsString();
+                    if (n.endsWith("." + qualifier)) {
+                        return resolveConstantValue(n.substring(0, n.lastIndexOf('.')), qualifier, ctx);
+                    }
+                }
+            }
+            return null;
+        }
+        String fqn = resolveName(ctx, qualifier);
+        if (fqn == null && repoTypes.contains(qualifier)) {
+            fqn = qualifier;
+        }
+        if (fqn == null) {
+            return null;
+        }
+        String key = fqn + "#" + field;
+        if (constCache.containsKey(key)) {
+            return constCache.get(key).orElse(null);
+        }
+        if (!constResolving.add(key)) {
+            return null; // référence circulaire entre constantes
+        }
+        try {
+            Entry ce = entryByFqn.get(fqn);
+            if (ce == null) {
+                return null;
+            }
+            boolean implicitFinal = ce.decl() instanceof ClassOrInterfaceDeclaration c && c.isInterface();
+            for (BodyDeclaration<?> m : ce.decl().getMembers()) {
+                if (!(m instanceof FieldDeclaration f) || (!f.isStatic() && !implicitFinal)) {
+                    continue;
+                }
+                for (VariableDeclarator v : f.getVariables()) {
+                    if (v.getNameAsString().equals(field) && v.getInitializer().isPresent()) {
+                        String val = resolveConstString(v.getInitializer().get(), ce);
+                        constCache.put(key, Optional.ofNullable(val));
+                        return val;
+                    }
+                }
+            }
+            return null;
+        } finally {
+            constResolving.remove(key);
+        }
     }
 
     private static List<String> httpMethodsOf(AnnotationExpr a) {
@@ -688,7 +751,14 @@ public class JavaSourceParser {
                 // repli : type de la portée
                 Optional<Expression> scope = call.getScope();
                 if (scope.isEmpty() || scope.get() instanceof ThisExpr) {
-                    calleeFqn = e.fqn();
+                    // I17 : repli vers la classe courante seulement si elle déclare la méthode ou hérite d'un type du dépôt
+                    if (declaresCallable(e.decl(), name) || inheritsRepoType(e)) {
+                        calleeFqn = e.fqn();
+                    } else {
+                        continue; // import statique ou méthode inconnue : jamais la classe courante
+                    }
+                } else if (scope.get() instanceof MethodCallExpr) {
+                    continue; // I17 : cible issue d'un chaînage (x.y().body()), inconnue
                 } else if (scope.get() instanceof NameExpr n) {
                     String vn = n.getNameAsString();
                     if (LOG_NAMES.contains(vn)) {
@@ -717,6 +787,31 @@ public class JavaSourceParser {
             calls.add(new Call(e.fqn(), methodName, calleeFqn, name, e.file(), ln, resolved));
             dep(e.fqn(), calleeFqn, "USES");
         }
+    }
+
+    /** I17 : la classe courante déclare-t-elle un callable avec ce nom ? */
+    private static boolean declaresCallable(TypeDeclaration<?> td, String name) {
+        for (BodyDeclaration<?> b : td.getMembers()) {
+            if (b instanceof MethodDeclaration m && m.getNameAsString().equals(name)) {
+                return true;
+            }
+            if (b instanceof ConstructorDeclaration && name.equals("<init>")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** I17 : la classe courante hérite-t-elle d'un type du dépôt (méthode potentiellement héritée) ? */
+    private boolean inheritsRepoType(Entry e) {
+        if (e.decl() instanceof ClassOrInterfaceDeclaration c) {
+            for (ClassOrInterfaceType t : c.getExtendedTypes()) {
+                if (resolveName(e, rawName(t)) != null) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private boolean isServiceLike(String fqn) {

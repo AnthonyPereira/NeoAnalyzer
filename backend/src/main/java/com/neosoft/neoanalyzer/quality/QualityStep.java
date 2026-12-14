@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component;
 import com.neosoft.neoanalyzer.llm.ChatMessage;
 import com.neosoft.neoanalyzer.llm.LlmCallContext;
 import com.neosoft.neoanalyzer.llm.LlmClient;
+import com.neosoft.neoanalyzer.llm.LlmException;
 import com.neosoft.neoanalyzer.llm.TokenBudget;
 import com.neosoft.neoanalyzer.pipeline.AnalysisContext;
 import com.neosoft.neoanalyzer.pipeline.AnalysisStep;
@@ -39,6 +41,8 @@ public class QualityStep implements AnalysisStep {
     static final int COMPLEX_METHOD = 15;
     static final int HIGH_FAN_OUT = 15;
     static final int DUP_MIN_LINES = 20;
+
+    private static final Pattern ACCESSOR = Pattern.compile("^(get|set|is)[A-Z].*");
 
     private static final String SYSTEM = """
             Tu es un expert en conception logicielle Java. On te donne un constat détecté automatiquement par analyse \
@@ -92,10 +96,21 @@ public class QualityStep implements AnalysisStep {
         List<Cand> top = cands.stream().sorted(Comparator.comparingInt((Cand c) -> rank(c.severity())).reversed()
                 .thenComparing(Comparator.comparingDouble(Cand::score).reversed()).thenComparingLong(Cand::id))
                 .limit(maxAi).toList();
+        int consecutiveFailures = 0;
         for (Cand c : top) {
             try {
                 explain(ctx, c);
+                consecutiveFailures = 0;
+            } catch (LlmException e) {
+                consecutiveFailures++;
+                // I29 : après 3 échecs consécutifs, arrêter les explications et faire échouer l'étape
+                if (consecutiveFailures >= 3) {
+                    throw new IllegalStateException(
+                            "Explications IA arrêtées après 3 échecs consécutifs : " + e.getMessage(), e);
+                }
+                log.warn("Explication IA impossible pour le constat {} : {}", c.id(), e.getMessage());
             } catch (RuntimeException e) {
+                consecutiveFailures = 0;
                 log.warn("Explication IA impossible pour le constat {} : {}", c.id(), e.getMessage());
             }
         }
@@ -129,15 +144,29 @@ public class QualityStep implements AnalysisStep {
         }, id);
         List<Cand> out = new ArrayList<>();
 
+        // I15 : les accesseurs (get/set/is) sont exclus du nombre de méthodes et de la complexité du seuil GOD_CLASS
+        Map<Long, int[]> accessors = new HashMap<>();
+        jdbc.query("SELECT type_id, name, complexity FROM java_members WHERE analysis_id = ? AND kind = 'METHOD'",
+                rs -> {
+                    if (ACCESSOR.matcher(rs.getString(2)).matches()) {
+                        int[] a = accessors.computeIfAbsent(rs.getLong(1), k -> new int[2]);
+                        a[0]++;
+                        a[1] += rs.getInt(3);
+                    }
+                }, id);
+
         for (TypeInfo t : byFqn.values()) {
-            if (t.loc() > GOD_LOC || t.methods() > GOD_METHODS || t.complexity() > GOD_COMPLEXITY) {
-                out.add(add(id, "GOD_CLASS", "Classe trop grosse : " + simple(t.fqn()) + " (" + t.loc() + " lignes, "
-                        + t.methods() + " méthodes, complexité " + t.complexity() + ")", "HIGH", t.file(), t.start(),
-                        t.end(), "loc=" + t.loc() + ", méthodes=" + t.methods() + ", complexité=" + t.complexity(),
-                        "SRP", t, Map.of("loc", t.loc(), "methods", t.methods(), "complexity", t.complexity())));
+            int[] acc = accessors.getOrDefault(t.id(), new int[2]);
+            int methods = Math.max(0, t.methods() - acc[0]);
+            int complexity = Math.max(0, t.complexity() - acc[1]);
+            if (t.loc() > GOD_LOC || methods > GOD_METHODS || complexity > GOD_COMPLEXITY) {
+                out.add(add(id, "GOD_CLASS", "Classe trop grosse : " + shortenName(t.fqn()) + " (" + t.loc() + " lignes, "
+                        + methods + " méthodes, complexité " + complexity + ")", "HIGH", t.file(), t.start(),
+                        t.end(), "loc=" + t.loc() + ", méthodes=" + methods + ", complexité=" + complexity,
+                        "SRP", t, Map.of("loc", t.loc(), "methods", methods, "complexity", complexity)));
             }
             if (t.fanOut() > HIGH_FAN_OUT) {
-                out.add(add(id, "HIGH_COUPLING", "Couplage élevé : " + simple(t.fqn()) + " dépend de " + t.fanOut()
+                out.add(add(id, "HIGH_COUPLING", "Couplage élevé : " + shortenName(t.fqn()) + " dépend de " + t.fanOut()
                         + " classes", "MEDIUM", t.file(), t.start(), t.end(), "fan-out=" + t.fanOut(), "DIP", t,
                         Map.of("fanOut", t.fanOut())));
             }
@@ -157,12 +186,12 @@ public class QualityStep implements AnalysisStep {
             int cx = num(r.get("cx")).intValue();
             int len = e - s + 1;
             if (s > 0 && len > LONG_METHOD_LINES) {
-                out.add(add(id, "LONG_METHOD", "Méthode trop longue : " + simple(t.fqn()) + "." + name + " (" + len
+                out.add(add(id, "LONG_METHOD", "Méthode trop longue : " + shortenName(t.fqn()) + "." + name + " (" + len
                         + " lignes)", "MEDIUM", t.file(), s, e, "lignes=" + len, "SRP", t,
                         Map.of("method", name, "lines", len)));
             }
             if (s > 0 && cx > COMPLEX_METHOD) {
-                out.add(add(id, "COMPLEX_METHOD", "Méthode trop complexe : " + simple(t.fqn()) + "." + name
+                out.add(add(id, "COMPLEX_METHOD", "Méthode trop complexe : " + shortenName(t.fqn()) + "." + name
                         + " (complexité " + cx + ")", "MEDIUM", t.file(), s, e, "complexité=" + cx, "KISS", t,
                         Map.of("method", name, "complexity", cx)));
             }
@@ -188,8 +217,20 @@ public class QualityStep implements AnalysisStep {
                 continue;
             }
             String chain = String.join(" → ", shown);
+            String file = t.file();
+            int start = t.start();
+            int end = t.end();
+            if ("PACKAGE".equals(level) && path.size() > 1) {
+                // I16 : citer une dépendance réelle entre les deux premiers packages du cycle
+                TypeInfo from = findPackageDep(byFqn, id, path.get(0), path.get(1));
+                if (from != null) {
+                    file = from.file();
+                    start = from.start();
+                    end = from.end();
+                }
+            }
             out.add(add(id, "CYCLE", "Cycle de dépendances (" + level + ") : " + chain,
-                    "PACKAGE".equals(level) ? "HIGH" : "MEDIUM", t.file(), t.start(), t.end(), chain, "ADP", t,
+                    "PACKAGE".equals(level) ? "HIGH" : "MEDIUM", file, start, end, chain, "ADP", t,
                     Map.of("level", level, "path", shown)));
         }
 
@@ -219,13 +260,38 @@ public class QualityStep implements AnalysisStep {
             Integer line = firstOrNull(jdbc.queryForList("""
                     SELECT start_line FROM java_members WHERE analysis_id = ? AND type_id = ? AND kind = 'FIELD'
                     AND (type_name = ? OR type_name = ?) ORDER BY start_line LIMIT 1""", Integer.class, id, c.id(),
-                    to, simple(to)));
+                    to, shortenName(to)));
             int l = line == null ? c.start() : line;
-            out.add(add(id, "LAYER_VIOLATION", "Violation de couche : " + simple(c.fqn()) + " (contrôleur) dépend "
-                    + "directement de " + simple(to) + " (dépôt)", "MEDIUM", c.file(), l, l,
+            out.add(add(id, "LAYER_VIOLATION", "Violation de couche : " + shortenName(c.fqn()) + " (contrôleur) dépend "
+                    + "directement de " + shortenName(to) + " (dépôt)", "MEDIUM", c.file(), l, l,
                     c.fqn() + " → " + to, "Séparation des couches", c, Map.of("from", c.fqn(), "to", to)));
         }
         return out;
+    }
+
+    /** I16 : première dépendance réelle entre deux packages, avec sa ligne d'origine. */
+    private TypeInfo findPackageDep(Map<String, TypeInfo> byFqn, long id, String fromPkg, String toPkg) {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT d.from_fqn AS f, d.to_fqn AS t FROM java_deps d
+                JOIN java_types a ON a.analysis_id = d.analysis_id AND a.fqn = d.from_fqn
+                JOIN java_types b ON b.analysis_id = d.analysis_id AND b.fqn = d.to_fqn
+                WHERE d.analysis_id = ? AND a.package = ? AND b.package = ?
+                ORDER BY d.from_fqn, d.to_fqn LIMIT 1""", id, fromPkg, toPkg);
+        if (rows.isEmpty()) {
+            return null;
+        }
+        TypeInfo from = byFqn.get((String) rows.get(0).get("f"));
+        if (from == null) {
+            return null;
+        }
+        String to = (String) rows.get(0).get("t");
+        Integer line = firstOrNull(jdbc.queryForList("""
+                SELECT start_line FROM java_members WHERE analysis_id = ? AND type_id = ? AND kind = 'FIELD'
+                AND (type_name = ? OR type_name = ?) ORDER BY start_line LIMIT 1""", Integer.class, id, from.id(), to,
+                shortenName(to)));
+        return line == null ? from
+                : new TypeInfo(from.id(), from.fqn(), from.file(), line, Math.max(line, from.end()), from.layer(),
+                        from.loc(), from.methods(), from.complexity(), from.fanIn(), from.fanOut());
     }
 
     private static Number num(Object o) {
@@ -237,7 +303,7 @@ public class QualityStep implements AnalysisStep {
     }
 
     /** E5-04 : effort déterministe depuis le graphe (fan-in = nombre de classes impactées). */
-    static String effort(TypeInfo t) {
+    static String estimateEffort(TypeInfo t) {
         if (t == null) {
             return "M";
         }
@@ -257,12 +323,12 @@ public class QualityStep implements AnalysisStep {
         if (type != null) {
             ex.put("type", type.fqn());
         }
-        jdbc.update("""
+        // B4 : RETURNING id, un SELECT last_insert_rowid() hors transaction peut rendre l'id d'une autre table
+        Long fid = jdbc.queryForObject("""
                 INSERT INTO findings(analysis_id, category, rule, title, severity, file_path, start_line, end_line,
-                  evidence, principle, ai_effort, extra, created_at) VALUES (?, 'QUALITY', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                analysisId, rule, title, severity, file, start, end, evidence, principle, effort(type),
-                json.writeValueAsString(ex), java.time.Instant.now().toString());
-        Long fid = jdbc.queryForObject("SELECT last_insert_rowid()", Long.class);
+                  evidence, principle, ai_effort, extra, created_at) VALUES (?, 'QUALITY', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                RETURNING id""", Long.class, analysisId, rule, title, severity, file, start, end, evidence, principle,
+                estimateEffort(type), json.writeValueAsString(ex), java.time.Instant.now().toString());
         double score = type == null ? 0 : type.complexity() + type.fanIn();
         return new Cand(fid == null ? -1 : fid, rule, severity, title, file, start, end, type, score);
     }
@@ -276,7 +342,7 @@ public class QualityStep implements AnalysisStep {
         }
     }
 
-    private static String simple(String fqn) {
+    private static String shortenName(String fqn) {
         int i = fqn.lastIndexOf('.');
         return i < 0 ? fqn : fqn.substring(i + 1);
     }

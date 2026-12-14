@@ -12,7 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import com.neosoft.neoanalyzer.common.SecretMasker;
+import com.neosoft.neoanalyzer.security.SecretMasker;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import org.slf4j.Logger;
@@ -150,10 +150,7 @@ public class LlmClient {
 			return parsed.value();
 		}
 		record(c.model(), ctx, sent, reply, "INVALID_RETRY", parsed.error());
-		List<ChatMessage> retry = new ArrayList<>(sent);
-		retry.add(ChatMessage.assistant(reply.content()));
-		retry.add(ChatMessage.user("Ta réponse précédente est invalide : " + parsed.error()
-				+ ". Réponds à nouveau uniquement avec un objet JSON valide conforme au schéma."));
+		List<ChatMessage> retry = buildRetryMessages(sent, reply.content(), parsed.error());
 		Reply second = complete(c, retry, c.jsonMode(), ctx);
 		Parsed<T> parsed2 = parse(second.content(), type);
 		if (parsed2.error() == null) {
@@ -210,12 +207,18 @@ public class LlmClient {
 		body.put("model", c.model());
 		body.put("messages", messages.stream().map(m -> Map.of("role", m.role(), "content", m.content())).toList());
 		body.put("temperature", 0.1);
+		body.put("max_tokens", budget.outputReserve());
 		if (json) {
 			body.put("response_format", Map.of("type", "json_object"));
 		}
 		long start = System.currentTimeMillis();
 		JsonNode root = post(c, "/chat/completions", body, c.model(), ctx, excerpt, estimated);
 		long duration = System.currentTimeMillis() - start;
+		if ("length".equals(root.path("choices").path(0).path("finish_reason").asString(""))) {
+			callLog.insert(ctx.analysisId(), ctx.purpose(), c.model(), estimated, null, duration, "ERROR",
+					"Réponse coupée (finish_reason=length)", excerpt);
+			throw new LlmException("Réponse du modèle coupée : limite de tokens de sortie atteinte");
+		}
 		JsonNode contentNode = root.path("choices").path(0).path("message").path("content");
 		if (!contentNode.isString()) {
 			callLog.insert(ctx.analysisId(), ctx.purpose(), c.model(), estimated, null, duration, "ERROR",
@@ -360,9 +363,37 @@ public class LlmClient {
 		return masked.length() <= 2000 ? masked : masked.substring(0, 2000);
 	}
 
+	/** Relance après JSON invalide : la réponse précédente est tronquée (ou omise) pour tenir dans le budget. */
+	private List<ChatMessage> buildRetryMessages(List<ChatMessage> sent, String previous, String error) {
+		String ask = "Ta réponse précédente est invalide : " + error
+				+ ". Réponds à nouveau uniquement avec un objet JSON valide conforme au schéma.";
+		List<ChatMessage> retry = new ArrayList<>(sent);
+		int room = budget.inputBudget() - TokenBudget.estimate(sent) - TokenBudget.estimate(ask) - 8;
+		if (room < 20) {
+			retry.add(ChatMessage.user(ask));
+			return retry;
+		}
+		String prev = previous;
+		if (TokenBudget.estimate(prev) > room) {
+			prev = prev.substring(0, Math.min(prev.length(), Math.max(0, room * 3 - 40)))
+					+ "\n[réponse précédente tronquée]";
+		}
+		retry.add(ChatMessage.assistant(prev));
+		retry.add(ChatMessage.user(ask));
+		return retry;
+	}
+
+	/** Coût en tokens de l'instruction de schéma ajoutée par chatJson pour ce type de sortie. */
+	public int schemaInstructionTokens(Class<?> type) {
+		return TokenBudget.estimate(schemaInstruction(type));
+	}
+
+	private static String schemaInstruction(Class<?> type) {
+		return "Réponds uniquement avec un objet JSON valide conforme à ce schéma : " + describe(type);
+	}
+
 	private <T> List<ChatMessage> withSchemaInstruction(List<ChatMessage> messages, Class<T> type) {
-		String instruction = "Réponds uniquement avec un objet JSON valide conforme à ce schéma : "
-				+ describe(type);
+		String instruction = schemaInstruction(type);
 		List<ChatMessage> result = new ArrayList<>(messages);
 		if (!result.isEmpty() && "system".equals(result.get(0).role())) {
 			result.set(0, ChatMessage.system(result.get(0).content() + "\n\n" + instruction));
@@ -377,13 +408,13 @@ public class LlmClient {
 		Map<String, String> fields = new LinkedHashMap<>();
 		if (type.isRecord()) {
 			for (RecordComponent c : type.getRecordComponents()) {
-				fields.put(c.getName(), simple(c.getGenericType().getTypeName()));
+				fields.put(c.getName(), shortenName(c.getGenericType().getTypeName()));
 			}
 		}
 		else {
 			for (var f : type.getDeclaredFields()) {
 				if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
-					fields.put(f.getName(), simple(f.getGenericType().getTypeName()));
+					fields.put(f.getName(), shortenName(f.getGenericType().getTypeName()));
 				}
 			}
 		}
@@ -391,7 +422,7 @@ public class LlmClient {
 				.collect(Collectors.joining(", ", "{", "}"));
 	}
 
-	private static String simple(String typeName) {
+	private static String shortenName(String typeName) {
 		return typeName.replaceAll("[\\w$]+\\.", "");
 	}
 

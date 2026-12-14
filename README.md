@@ -46,7 +46,13 @@ Variables du fichier `.env` (jamais commité, aucune valeur réelle dans `.env.e
 | `LLM_JSON_MODE` | `false` si l'endpoint refuse `response_format` ; le JSON reste validé côté serveur (défaut `true`) |
 | `LLM_TIMEOUT_SECONDS` | délai d'attente d'un appel au modèle (défaut 60) |
 | `EMBEDDINGS_MODEL` | modèle d'embeddings, si disponible |
-| `NEOANALYZER_WORKSPACE_DIR` | dossier des clones locaux (défaut `workspace`) |
+| `NEOANALYZER_WORKSPACE_DIR` | dossier des clones locaux (défaut `../workspace`) |
+| `NEOANALYZER_DATA_DIR` | dossier de la base SQLite (défaut `../data`) |
+| `NEOANALYZER_ENV_FILE` | chemin du fichier `.env` lu et réécrit par l'onglet Paramètres (défaut `../.env`) |
+| `NEOANALYZER_EXCLUDES` | motifs de fichiers exclus du scan, séparés par des virgules (défaut vide) |
+| `NEOANALYZER_DUP_MIN_LINES` | nombre minimal de lignes pour détecter une duplication (défaut 8) |
+| `NEOANALYZER_MAX_QUALITY_AI` | nombre maximal de constats de qualité qualifiés par l'IA (défaut 20) |
+| `NEOANALYZER_MAX_QUALIFY` | nombre maximal d'alertes sécurité qualifiées par l'IA (défaut 40) |
 | `NEOANALYZER_DEMO_MODE` | `true` pour le mode démo (défaut `false`, voir ci-dessous) |
 | `NEOANALYZER_CHAT_TIMEOUT_SECONDS` | en mode démo, délai configurable avant bascule sur une réponse enregistrée (défaut 20 s) |
 | `NEOANALYZER_DEMO_RECORD` | `true` pour enregistrer les réponses du chat (défaut `false`) |
@@ -127,7 +133,7 @@ Gitflow (branches `feature/*` issues de `develop`), stories citées dans les com
 ## Arborescence
 
 ```
-backend/            Spring Boot (com.neosoft.neoanalyzer : chat, github, ingest, inventory, javaai, javaanalysis, llm, pipeline, quality, security, uml, common)
+backend/            Spring Boot (com.neosoft.neoanalyzer : chat, github, ingest, inventory, javaai, javaanalysis, llm, pipeline, quality, security, web, uml)
 frontend/           Angular 22 (pages : tableau de bord, dépôts, catalogue, carte, fiche application ; panneau de chat)
 eval/               vérité terrain, failles plantées, résultats mesurés
 docs/               architecture, scénario de démo, présentation, rapport de résultats, check-list sécurité

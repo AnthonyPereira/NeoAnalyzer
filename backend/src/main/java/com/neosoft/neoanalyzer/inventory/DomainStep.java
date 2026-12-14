@@ -4,13 +4,15 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 
-import com.neosoft.neoanalyzer.common.SecretMasker;
+import com.neosoft.neoanalyzer.security.SecretMasker;
 import com.neosoft.neoanalyzer.llm.ChatMessage;
 import com.neosoft.neoanalyzer.llm.LlmCallContext;
 import com.neosoft.neoanalyzer.llm.LlmClient;
@@ -70,10 +72,60 @@ public class DomainStep implements AnalysisStep {
                         dans detailedSummary. N'invente rien."""),
                 ChatMessage.user(buildPrompt(ctx)));
         RepoProfile profile = llm.chatJson(messages, RepoProfile.class, new LlmCallContext(ctx.analysisId(), "REPO_PROFILE"));
+        profile = filterEvidence(profile, ctx.analysisId());
         jdbc.update("""
                 INSERT INTO ai_results(analysis_id, kind, item_key, json, created_at) VALUES (?,?, '', ?, ?)
                 ON CONFLICT(analysis_id, kind, item_key) DO UPDATE SET json = excluded.json, created_at = excluded.created_at""",
                 ctx.analysisId(), KIND, mapper.writeValueAsString(profile), Instant.now().toString());
+    }
+
+    /**
+     * Garde seulement les evidence vérifiables (I14) : un chemin présent dans files, ou un nom de type
+     * (fqn ou nom simple, avec ou sans .java) présent dans java_types — méthode inspirée de SourceVerifier.
+     */
+    RepoProfile filterEvidence(RepoProfile profile, long analysisId) {
+        if (profile.evidence() == null || profile.evidence().isEmpty()) {
+            return profile;
+        }
+        Set<String> files = new HashSet<>();
+        jdbc.query("SELECT path FROM files WHERE analysis_id = ?", rs -> {
+            files.add(rs.getString(1));
+        }, analysisId);
+        Set<String> types = new HashSet<>();
+        Integer table = jdbc.queryForObject(
+                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'java_types'", Integer.class);
+        if (table != null && table > 0) {
+            jdbc.query("SELECT fqn, name FROM java_types WHERE analysis_id = ?", rs -> {
+                types.add(rs.getString(1));
+                types.add(rs.getString(2));
+            }, analysisId);
+        }
+        List<String> kept = profile.evidence().stream().filter(e -> isVerifiableEvidence(e, files, types)).toList();
+        return new RepoProfile(profile.summary(), profile.detailedSummary(), profile.domain(),
+                profile.keyFeatures(), profile.confidence(), kept);
+    }
+
+    /** Une evidence est gardée si c'est un fichier retenu ou un type Java connu (chemin, fqn ou nom simple). */
+    private static boolean isVerifiableEvidence(String evidence, Set<String> files, Set<String> types) {
+        if (evidence == null || evidence.isBlank()) {
+            return false;
+        }
+        String p = evidence.trim().replace('\\', '/');
+        while (p.startsWith("./")) {
+            p = p.substring(2);
+        }
+        if (files.contains(p)) {
+            return true;
+        }
+        String key = p;
+        int slash = key.lastIndexOf('/');
+        if (slash >= 0) {
+            key = key.substring(slash + 1);
+        }
+        if (key.endsWith(".java")) {
+            key = key.substring(0, key.length() - 5);
+        }
+        return types.contains(key) || types.contains(p);
     }
 
     String buildPrompt(AnalysisContext ctx) {
@@ -108,7 +160,7 @@ public class DomainStep implements AnalysisStep {
         try {
             Path p = ctx.repoDir().resolve(path);
             String text = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
-            String masked = SecretMasker.maskInText(text);
+            String masked = SecretMasker.maskInText(text, path);
             return masked.length() > 3000 ? masked.substring(0, 3000) : masked;
         } catch (Exception e) {
             return "(README illisible)";

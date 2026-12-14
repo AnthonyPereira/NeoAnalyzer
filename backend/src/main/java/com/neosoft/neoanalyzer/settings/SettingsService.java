@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 
 import com.neosoft.neoanalyzer.github.GithubClient;
 import com.neosoft.neoanalyzer.gitlab.GitlabClient;
+import com.neosoft.neoanalyzer.ingest.AnalysisRepository;
 import com.neosoft.neoanalyzer.ingest.Cloner;
 import com.neosoft.neoanalyzer.ingest.RepoRepository;
 import com.neosoft.neoanalyzer.ingest.RepoSyncService;
@@ -49,20 +50,22 @@ public class SettingsService {
     private final LlmClient llm;
     private final TokenBudget budget;
     private final EnvFile envFile;
+    private final AnalysisRepository analyses;
     private final RepoSyncService syncService;
     private final RepoRepository repos;
     private final PipelineService pipeline;
     private volatile Current current;
 
     public SettingsService(Environment env, GithubClient github, GitlabClient gitlab, Cloner cloner, LlmClient llm,
-            TokenBudget budget, EnvFile envFile, RepoSyncService syncService, RepoRepository repos,
-            PipelineService pipeline) {
+            TokenBudget budget, EnvFile envFile, AnalysisRepository analyses, RepoSyncService syncService,
+            RepoRepository repos, PipelineService pipeline) {
         this.github = github;
         this.gitlab = gitlab;
         this.cloner = cloner;
         this.llm = llm;
         this.budget = budget;
         this.envFile = envFile;
+        this.analyses = analyses;
         this.syncService = syncService;
         this.repos = repos;
         this.pipeline = pipeline;
@@ -150,8 +153,9 @@ public class SettingsService {
         }
 
         // Rien n'est modifié si une règle a échoué : à partir d'ici, toutes les validations sont passées.
-        envFile.update(buildEnvValues(githubUser, githubToken, gitlabUrl, gitlabToken, llmBaseUrl, llmApiKey, llmModel,
-                llmContextTokens, llmOutputReserve, llmJsonMode, llmTimeoutSeconds, embeddingsModel));
+        // S3 : seules les clés réellement modifiées sont écrites dans .env.
+        envFile.update(buildChangedEnvValues(cur, githubUser, githubToken, gitlabUrl, gitlabToken, llmBaseUrl, llmApiKey,
+                llmModel, llmContextTokens, llmOutputReserve, llmJsonMode, llmTimeoutSeconds, embeddingsModel));
 
         boolean githubChanged = !githubToken.equals(cur.githubToken())
                 || !githubUser.equalsIgnoreCase(cur.githubUser());
@@ -201,7 +205,36 @@ public class SettingsService {
                 }
             }
         }
+        // I25 : quand la configuration du modèle change, relancer (sans force) les dépôts
+        // dont la dernière analyse est en échec, incomplète ou partiellement ignorée — uniquement à la demande.
+        if (Boolean.TRUE.equals(req.startAnalyses()) && llmChanged) {
+            for (Long repoId : analyses.findRepoIdsNeedingRestart()) {
+                Map<String, Object> repo = repos.findById(repoId);
+                try {
+                    if (!pipeline.startAnalysis(repoId, false).reused()) {
+                        analysesStarted++;
+                    }
+                } catch (RuntimeException e) {
+                    warnings.add("Relance de " + (repo == null ? repoId : repo.get("full_name"))
+                            + " : " + extractMessage(e));
+                }
+            }
+        }
         return new UpdateResult(getSettings(), analysesStarted, warnings);
+    }
+
+    /** Valeurs du .env, limitées aux clés dont la valeur change réellement par rapport à la configuration courante (S3). */
+    private Map<String, String> buildChangedEnvValues(Current cur, String githubUser, String githubToken, String gitlabUrl,
+            String gitlabToken, String llmBaseUrl, String llmApiKey, String llmModel, int llmContextTokens,
+            int llmOutputReserve, boolean llmJsonMode, int llmTimeoutSeconds, String embeddingsModel) {
+        Map<String, String> all = buildEnvValues(githubUser, githubToken, gitlabUrl, gitlabToken, llmBaseUrl,
+                llmApiKey, llmModel, llmContextTokens, llmOutputReserve, llmJsonMode, llmTimeoutSeconds,
+                embeddingsModel);
+        Map<String, String> currentValues = buildEnvValues(cur.githubUser(), cur.githubToken(), cur.gitlabUrl(),
+                cur.gitlabToken(), cur.llmBaseUrl(), cur.llmApiKey(), cur.llmModel(), cur.llmContextTokens(),
+                cur.llmOutputReserve(), cur.llmJsonMode(), cur.llmTimeoutSeconds(), cur.embeddingsModel());
+        all.entrySet().removeIf(e -> e.getValue().equals(currentValues.get(e.getKey())));
+        return all;
     }
 
     private Map<String, String> buildEnvValues(String githubUser, String githubToken, String gitlabUrl, String gitlabToken,

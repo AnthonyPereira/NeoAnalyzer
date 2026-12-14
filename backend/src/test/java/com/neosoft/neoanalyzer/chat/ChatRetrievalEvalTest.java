@@ -31,7 +31,7 @@ import static org.mockito.Mockito.when;
 @EnabledIf("groundTruthPresent")
 class ChatRetrievalEvalTest {
 
-    static final Path GT = Path.of("../workspace/gt");
+    static final Path GT = Path.of(System.getenv().getOrDefault("NEOANALYZER_GT_DIR", "../workspace/gt"));
     private static final Set<String> SKIP_DIRS = Set.of(".git", "node_modules", "target", "dist", "build", ".angular", ".idea");
     private static final Set<String> BINARY = Set.of("png", "jpg", "jpeg", "gif", "ico", "jar", "class", "docx", "odt", "xlsx", "pdf",
             "woff", "woff2", "ttf", "eot", "zip", "gz", "svg", "webp", "mp4", "lock");
