@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { until } from '../core/util';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -19,7 +19,7 @@ interface Msg { role: 'user' | 'bot'; text: string; answer?: ChatAnswer; error?:
       <div class="chips">
         @for (s of suggestions(); track s) { <button type="button" class="chip" (click)="ask(s)" [disabled]="loading()">{{ s }}</button> }
       </div>
-      <div class="msgs">
+      <div class="msgs" role="log" aria-live="polite" #msgsEl>
         @for (m of messages(); track $index) {
           <div class="msg" [class.user]="m.role === 'user'">
             @if (m.answer; as a) {
@@ -31,7 +31,7 @@ interface Msg { role: 'user' | 'bot'; text: string; answer?: ChatAnswer; error?:
                 @if (link(s); as l) { <a class="source" [routerLink]="l.route" [queryParams]="l.query">{{ s.label }}</a> }
                 @else { <span class="source">{{ s.label }}</span> }
               }
-              <div class="muted small">{{ a.durationMs }} ms</div>
+              <div class="muted small">{{ a.durationMs }} ms@if (a.recorded) { <span class="badge ok">Réponse enregistrée</span> }</div>
             }
           </div>
         }
@@ -67,6 +67,7 @@ export class ChatPanelComponent {
   readonly repoName = signal<string | null>(null);
   readonly question = signal('');
   readonly loading = signal(false);
+  private msgs = viewChild<ElementRef<HTMLDivElement>>('msgsEl');
 
   constructor() {
     effect((oc) => {
@@ -76,16 +77,22 @@ export class ChatPanelComponent {
       this.api.suggestions(id).pipe(until(oc)).subscribe({ next: (s) => this.suggestions.set(s), error: () => undefined });
       if (id != null) this.api.analysis(id, true).pipe(until(oc)).subscribe({ next: (a) => this.repoName.set(a.repoName), error: () => undefined });
     });
+    effect(() => { this.messages(); this.scrollToLast(); });
+  }
+
+  scrollToLast() {
+    const el = this.msgs()?.nativeElement;
+    if (el) el.scrollTop = el.scrollHeight;
   }
 
   kindLabel(k: string) { return k === 'FACT' ? 'Fait' : k === 'DEDUCTION' ? "Déduction de l'IA" : 'Non trouvé'; }
 
   link(s: ChatSource) {
     const id = s.analysisId ?? this.analysisId();
-    if (id == null) return null;
+    if (id == null) return { route: ['/'], query: {} };
     if (s.type === 'CODE') return { route: ['/analyses', id], query: { tab: 'code', path: s.filePath ?? undefined, line: s.line ?? undefined } };
     if (s.type === 'FINDING') {
-      const quality = /qualit|design|conception/i.test(s.label);
+      const quality = s.category != null ? s.category === 'QUALITY' : /qualit|design|conception/i.test(s.label);
       return { route: ['/analyses', id], query: { tab: quality ? 'quality' : 'security' } };
     }
     return { route: ['/analyses', id], query: {} };

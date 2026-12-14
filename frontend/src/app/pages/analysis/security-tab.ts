@@ -67,10 +67,10 @@ import { STATUSES } from './quality-tab';
             <tr><td>{{ v.name }} {{ v.version }}</td><td>{{ v.vulnId }} @if (v.aliases.length) { <span class="muted">({{ v.aliases.join(', ') }})</span> }</td><td><span [class]="sev(v.severity)">{{ v.severity }}</span></td>
               <td>{{ v.fixedVersion ?? '—' }}</td>
               <td>@if (v.sourceUrl; as u) { <a [href]="u" target="_blank" rel="noopener">OSV</a> }</td><td>{{ v.checkedAt ?? '—' }}</td></tr>
-          } @empty { <tr><td colspan="6" class="muted">Aucune dépendance vulnérable connue.</td></tr> }
+          } @empty { <tr><td colspan="6" class="muted">@if (r.vulnerabilityCheck?.checked) { Aucune dépendance vulnérable connue. } @else { Résultat inconnu : vérification OSV non effectuée. }</td></tr> }
         </tbody>
-      </table></div>
-    } @else { <p class="muted">Chargement du rapport…</p> }
+    </table></div>
+    } @else if (error()) { <div class="alert" role="alert">Rapport de sécurité indisponible.</div> } @else { <p class="muted">Chargement du rapport…</p> }
   `,
   styles: `.spacer { flex: 1; }`,
 })
@@ -78,6 +78,7 @@ export class SecurityTab {
   readonly analysisId = input.required<number>();
   private api = inject(ApiService);
   readonly r = signal<SecurityReport | null>(null);
+  readonly error = signal(false);
   readonly open = signal(new Set<number>());
   readonly saved = signal(new Set<number>());
   private drafts = signal<Record<number, { status: FindingStatus; comment: string }>>({});
@@ -86,9 +87,17 @@ export class SecurityTab {
   sev = sevClass;
 
   constructor() {
+    // Changement d'analyse : on réinitialise tous les signaux (I31).
+    effect(() => {
+      this.analysisId();
+      this.r.set(null); this.open.set(new Set()); this.saved.set(new Set()); this.drafts.set({}); this.error.set(false);
+    });
     effect((oc) => this.api.security(this.analysisId()).pipe(until(oc)).subscribe({
-      next: (r) => this.r.set({ ...r, findings: [...r.findings].sort((a, b) => sevRank(a.severity) - sevRank(b.severity)) }),
-      error: () => undefined,
+      next: (r) => {
+        this.r.set({ ...r, findings: [...r.findings].sort((a, b) => sevRank(a.severity) - sevRank(b.severity)) });
+        this.error.set(false);
+      },
+      error: () => { this.r.set(null); this.error.set(true); },
     }));
   }
   mdUrl() { return this.api.securityMdUrl(this.analysisId()); }
