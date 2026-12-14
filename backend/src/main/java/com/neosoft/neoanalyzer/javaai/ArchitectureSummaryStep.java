@@ -46,6 +46,17 @@ public class ArchitectureSummaryStep implements AnalysisStep {
             présents dans les blocs, n'invente jamais de fichier ni de classe. Format : {"packages":[{"packageName":"...",\
             "responsibility":"...","keyTypes":["..."],"sources":[{"filePath":"...","line":1}]}]}.""";
 
+    private static final String SYSTEM_MERGE = """
+            Tu es un architecte logiciel Java. On te fournit des résumés de packages déjà produits, trop nombreux \
+            pour la synthèse finale. Fusionne-les par préfixe commun de nom de package (module) : pour chaque \
+            groupe, produis UNE entrée avec "packageName" = préfixe commun du groupe, une "responsibility" \
+            consolidée de une à deux phrases en français, quelques "keyTypes" représentatifs (tous packages du \
+            groupe confondus) et au plus 3 "sources" reprises telles quelles des résumés du groupe. Ne résume pas \
+            chaque package un par un : l'objectif est de réduire le volume. Cite UNIQUEMENT des fichiers présents \
+            dans les résumés fournis, n'invente jamais de fichier ni de classe. Format : \
+            {"packages":[{"packageName":"...","responsibility":"...","keyTypes":["..."],\
+            "sources":[{"filePath":"...","line":1}]}]}.""";
+
     private static final String SYSTEM_REDUCE = """
             Tu es un architecte logiciel Java. À partir des résumés de packages, des technologies détectées et des \
             cycles de dépendances (faits issus de l'analyse statique), produis une synthèse d'architecture en français : \
@@ -92,15 +103,18 @@ public class ArchitectureSummaryStep implements AnalysisStep {
         if (blocks.isEmpty()) {
             throw new StepSkippedException("Aucun type Java à résumer");
         }
-        int chunkBudget = Math.max(500, budget.inputBudget() - PROMPT_MARGIN);
+        int chunkBudget = Math.max(500, budget.inputBudget() - PROMPT_MARGIN
+                - llm.schemaInstructionTokens(PackageBatchSummary.class));
         List<String> batches = TokenBudget.pack(blocks, chunkBudget);
         LlmCallContext map = new LlmCallContext(id, "architecture-map");
         List<PackageSummary> summaries = mapReduce.run(batches, b -> consolidate(SYSTEM_MAP, b, map),
                 lists -> lists.stream().flatMap(List::stream).toList());
 
         String extra = stackAndCycles(id);
+        int reduceBudget = Math.max(500, budget.inputBudget() - PROMPT_MARGIN
+                - llm.schemaInstructionTokens(ArchitectureSummary.class));
         for (int i = 0; i < 4; i++) {
-            if (TokenBudget.estimate(reduceInput(summaries, extra)) <= chunkBudget) {
+            if (TokenBudget.estimate(reduceInput(summaries, extra)) <= reduceBudget) {
                 break;
             }
             List<String> chunks = TokenBudget.pack(summaries.stream().map(ArchitectureSummaryStep::summaryBlock).toList(),
@@ -109,15 +123,15 @@ public class ArchitectureSummaryStep implements AnalysisStep {
                 break;
             }
             LlmCallContext mid = new LlmCallContext(id, "architecture-reduce-intermediaire");
-            summaries = mapReduce.run(chunks, c -> consolidate(SYSTEM_MAP, c, mid),
+            summaries = mapReduce.run(chunks, c -> consolidate(SYSTEM_MERGE, c, mid),
                     lists -> lists.stream().flatMap(List::stream).toList());
         }
         int dropped = 0;
-        while (summaries.size() > 1 && TokenBudget.estimate(reduceInput(summaries, extra)) > chunkBudget) {
+        while (summaries.size() > 1 && TokenBudget.estimate(reduceInput(summaries, extra)) > reduceBudget) {
             summaries = summaries.subList(0, summaries.size() - 1);
             dropped++;
         }
-        String input = TokenBudget.pack(List.of(reduceInput(summaries, extra)), chunkBudget).get(0);
+        String input = TokenBudget.pack(List.of(reduceInput(summaries, extra)), reduceBudget).get(0);
         ArchitectureSummary result = llm.chatJson(
                 List.of(ChatMessage.system(SYSTEM_REDUCE), ChatMessage.user(input)), ArchitectureSummary.class,
                 new LlmCallContext(id, "architecture-reduce"));
