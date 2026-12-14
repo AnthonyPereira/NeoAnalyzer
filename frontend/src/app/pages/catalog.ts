@@ -34,7 +34,7 @@ type SortKey = 'name' | 'domain' | 'fileCount' | 'pushedAt' | 'riskScore';
               <td>{{ r.domain ?? '—' }}</td>
               <td>@for (s of r.stack ?? []; track $index) { <span class="badge">{{ s.name }}@if (s.version) { {{ s.version }} }</span> }</td>
               <td>{{ r.fileCount ?? '—' }}</td><td>{{ r.pushedAt ? (r.pushedAt.slice(0, 10)) : '—' }}</td>
-              <td>@if (r.riskScore != null) { <span [class]="riskClass(r.riskScore)">{{ r.riskScore }}</span> } @else { — }</td>
+              <td>@if (r.riskScore != null) { <span [class]="riskClassFor(r.riskScore)">{{ r.riskScore }}</span> } @else { — }</td>
             </tr>
           } @empty { <tr><td colspan="6" class="muted">@if (loaded()) { Aucune application. }</td></tr> }
         </tbody>
@@ -73,5 +73,5 @@ export class CatalogPage {
   sortBy(key: SortKey) { this.sort.update((s) => ({ key, dir: s.key === key ? (-s.dir as 1 | -1) : 1 })); }
   arrow(k: SortKey) { const s = this.sort(); return s.key === k ? (s.dir === 1 ? '▲' : '▼') : ''; }
   ariaSort(k: SortKey) { const s = this.sort(); return s.key !== k ? 'none' : s.dir === 1 ? 'ascending' : 'descending'; }
-  riskClass(n: number) { return 'sev ' + (n >= 50 ? 'sev-critical' : n >= 20 ? 'sev-high' : n > 0 ? 'sev-medium' : 'sev-low'); }
+  riskClassFor(n: number) { return 'sev ' + (n >= 50 ? 'sev-critical' : n >= 20 ? 'sev-high' : n > 0 ? 'sev-medium' : 'sev-low'); }
 }

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { MapData } from '../core/models';
-import { DiagramNode, MermaidDiagramComponent } from '../shared/mermaid-diagram';
+import { DiagramNode, MermaidDiagramComponent } from '../diagram/mermaid-diagram';
 
 const esc = (s: string) => s.replace(/["\\]/g, "'");
 

@@ -1,6 +1,6 @@
 package com.neosoft.neoanalyzer.ingest;
 
-import com.neosoft.neoanalyzer.common.SecretMasker;
+import com.neosoft.neoanalyzer.security.SecretMasker;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

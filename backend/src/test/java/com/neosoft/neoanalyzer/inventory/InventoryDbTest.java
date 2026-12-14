@@ -205,7 +205,7 @@ class InventoryDbTest {
         mvc.perform(get("/api/analyses/{id}/inventory", 99999999)).andExpect(status().isNotFound());
 
         mvc.perform(get("/api/inventory/catalog")).andExpect(status().isOk());
-        Map<String, Object> entry = queries.catalog().stream().filter(m -> repoName.equals(m.get("name"))).findFirst().orElseThrow();
+        Map<String, Object> entry = queries.listCatalog().stream().filter(m -> repoName.equals(m.get("name"))).findFirst().orElseThrow();
         assertEquals(3016, entry.get("riskScore"));   // 10*301 + 5 + 1 (faux positif et QUALITY exclus)
         assertEquals("Banque", entry.get("domain"));
         assertEquals("s", entry.get("summary"));   // ancienne fiche sans résumé détaillé : repli sur le résumé court
@@ -275,7 +275,7 @@ class InventoryDbTest {
         jdbc.update("INSERT INTO repos(full_name, name, source) VALUES (?, ?, 'LOCAL')", "test/" + name, name);
         mvc.perform(get("/api/inventory/catalog"))
            .andExpect(status().isOk());
-        Map<String, Object> entry = queries.catalog().stream().filter(m -> name.equals(m.get("name"))).findFirst().orElseThrow();
+        Map<String, Object> entry = queries.listCatalog().stream().filter(m -> name.equals(m.get("name"))).findFirst().orElseThrow();
         assertEquals(null, entry.get("analysisId"));
         assertEquals(null, entry.get("riskScore"));
         assertEquals(null, entry.get("stack"));

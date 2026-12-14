@@ -25,8 +25,8 @@ public class InventoryController {
     }
 
     @GetMapping("/inventory/catalog")
-    public List<Map<String, Object>> catalog() {
-        return queries.catalog();
+    public List<Map<String, Object>> listCatalog() {
+        return queries.listCatalog();
     }
 
     @GetMapping("/inventory/map")

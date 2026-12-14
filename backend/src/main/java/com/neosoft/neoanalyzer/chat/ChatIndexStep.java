@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import com.neosoft.neoanalyzer.common.SecretMasker;
+import com.neosoft.neoanalyzer.security.SecretMasker;
 import com.neosoft.neoanalyzer.llm.LlmCallContext;
 import com.neosoft.neoanalyzer.llm.LlmClient;
 import com.neosoft.neoanalyzer.pipeline.AnalysisContext;

@@ -1,4 +1,4 @@
-package com.neosoft.neoanalyzer.common;
+package com.neosoft.neoanalyzer.web;
 
 import java.util.Map;
 

@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.neosoft.neoanalyzer.common.NotFoundException;
+import com.neosoft.neoanalyzer.web.NotFoundException;
 import com.neosoft.neoanalyzer.javaai.SequenceSteps.SeqStep;
 import com.neosoft.neoanalyzer.javaanalysis.JavaQueries;
 import com.neosoft.neoanalyzer.javaanalysis.JavaQueries.CallRow;
@@ -145,12 +145,12 @@ public class ArchitectureController {
             }
         });
         Map<String, Integer> simpleCount = new LinkedHashMap<>();
-        used.forEach(u -> simpleCount.merge(simple(u), 1, Integer::sum));
+        used.forEach(u -> simpleCount.merge(shortenName(u), 1, Integer::sum));
         StringBuilder sb = new StringBuilder("sequenceDiagram\n    actor Client\n");
         int n = 0;
         for (String p : used) {
             n++;
-            String alias = (simpleCount.get(simple(p)) > 1 ? p : simple(p)).replaceAll("[^A-Za-z0-9_ ]", "_").trim();
+            String alias = (simpleCount.get(shortenName(p)) > 1 ? p : shortenName(p)).replaceAll("[^A-Za-z0-9_ ]", "_").trim();
             sb.append("    participant ").append(MermaidRenderer.id(p)).append(" as ")
                     .append(alias.isEmpty() ? "P" + n : alias).append('\n');
         }
@@ -163,7 +163,7 @@ public class ArchitectureController {
             sb.append("    ").append(f).append("->>").append(t).append(": ").append(k.message()).append('\n');
             if (k.uncertain()) {
                 sb.append("    Note over ").append(t).append(": incertain\n");
-                String u = simple(k.from()) + " -> " + simple(k.to()) + " : " + k.message();
+                String u = shortenName(k.from()) + " -> " + shortenName(k.to()) + " : " + k.message();
                 if (!uncertain.contains(u)) {
                     uncertain.add(u);
                 }
@@ -195,7 +195,7 @@ public class ArchitectureController {
         if (fqns.contains(n)) {
             return n;
         }
-        List<String> m = fqns.stream().filter(f -> simple(f).equals(n)).toList();
+        List<String> m = fqns.stream().filter(f -> shortenName(f).equals(n)).toList();
         return m.size() == 1 ? m.get(0) : null;
     }
 
@@ -207,7 +207,7 @@ public class ArchitectureController {
         return t.isEmpty() ? "appel" : t;
     }
 
-    private static String simple(String fqn) {
+    private static String shortenName(String fqn) {
         int i = fqn.lastIndexOf('.');
         return i < 0 ? fqn : fqn.substring(i + 1);
     }

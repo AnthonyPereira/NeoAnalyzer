@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { Finding, FindingStatus, SecurityReport } from '../../core/models';
 import { SEVERITIES, sevClass, sevRank, until } from '../../core/util';
-import { SrcLinkComponent } from '../../shared/src-link';
+import { SrcLinkComponent } from '../../source/src-link';
 import { STATUSES } from './quality-tab';
 
 @Component({

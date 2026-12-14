@@ -1,4 +1,4 @@
-package com.neosoft.neoanalyzer.common;
+package com.neosoft.neoanalyzer.web;
 
 import java.io.IOException;
 import java.util.Locale;

@@ -1,4 +1,4 @@
-package com.neosoft.neoanalyzer.common;
+package com.neosoft.neoanalyzer.security;
 
 import java.util.Locale;
 import java.util.regex.Matcher;

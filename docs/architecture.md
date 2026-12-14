@@ -7,7 +7,7 @@ Les contrats initiaux restent plus bas, tels que donnés aux modules. Cette sect
 ### Modules (`backend/src/main/java/com/neosoft/neoanalyzer`)
 
 ```
-common, llm        socle : client LLM unique, budget de tokens, masquage des secrets, journal llm_calls
+security, web, llm  socle : client LLM unique, budget de tokens, masquage des secrets, journal llm_calls
 pipeline           exécution des étapes par ordre croissant, une analyse à la fois
 github, ingest     dépôts, clonage (JGit), filtrage des fichiers, analyses, dépôts LOCAL
 inventory          stack, dépendances, CI/CD, domaine métier, catalogue, carte, tableau de bord
@@ -59,7 +59,7 @@ Package racine : `com.neosoft.neoanalyzer`. Langue : code en anglais, commentair
 - `pom.xml` est **figé** : ne pas ajouter de dépendance. Disponibles : webmvc, jdbc, validation, sqlite-jdbc 3.54, javaparser-symbol-solver-core 3.28.2, JGit 7.8.
 - Base : SQLite, `JdbcTemplate` / `NamedParameterJdbcTemplate`, pool de 1 connexion. Dates en texte ISO-8601 (`Instant.now().toString()`). JSON stocké en TEXT.
 - Schéma : `src/main/resources/schema.sql` (socle, propriété de E0) + **un fichier `schema-<module>.sql` par module** (chargés automatiquement, `CREATE TABLE IF NOT EXISTS` uniquement, pas de trigger ni de `BEGIN…END`). Ne jamais modifier le schéma d'un autre module.
-- Tests : base `backend/target/test-neoanalyzer.db` partagée par toutes les classes de test → chaque test insère ses propres lignes (ids uniques) et ne suppose pas une base vide.
+- Tests : base `backend/target/test-neoanalyzer-<uuid>.db`, propre à chaque contexte Spring (UUID aléatoire dans `spring.datasource.url`) → chaque contexte a sa base ; les classes de test qui réutilisent le même contexte (même configuration de cache de contexte) partagent la même base et insèrent leurs propres lignes (ids uniques), sans supposer une base vide.
 - Le `.env` de la racine est importé (`spring.config.import=optional:file:../.env[.properties]`) ; lire les variables avec `@Value("${LLM_MODEL:}")`.
 
 ## Tables partagées
@@ -160,7 +160,7 @@ CREATE TABLE IF NOT EXISTS java_calls(
 
 ## Interfaces Java partagées
 
-### Socle (T1) — package `com.neosoft.neoanalyzer.llm` et `com.neosoft.neoanalyzer.common`
+### Socle (T1) — package `com.neosoft.neoanalyzer.llm`, `com.neosoft.neoanalyzer.security` et `com.neosoft.neoanalyzer.web`
 ```java
 public record ChatMessage(String role, String content) {
   public static ChatMessage system(String c); public static ChatMessage user(String c); public static ChatMessage assistant(String c); }
@@ -186,7 +186,7 @@ public final class TokenBudget {
 @Service public class MapReduce {                         // E0-05
   <M, R> R run(List<String> chunks, Function<String, M> map, Function<List<M>, R> reduce);
 }
-public final class SecretMasker {                         // package com.neosoft.neoanalyzer.common
+public final class SecretMasker {                         // package com.neosoft.neoanalyzer.security
   static String mask(String secret);      // "sk-live-abc123def9f2" -> "sk-****9f2" ; < 8 caractères -> "****"
   static String maskInText(String text);  // masque les valeurs après password=, secret=, token=, apikey=, Authorization: Bearer, clés AWS AKIA…, sk-…, ghp_/gho_…
 }

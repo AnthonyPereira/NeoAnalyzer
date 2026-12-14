@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Vérification réelle sur les clones locaux (ignorée si absents). */
 class RealReposInventoryTest {
 
-    private static final Path GT = Path.of("../workspace/gt");
+    private static final Path GT = Path.of(System.getenv().getOrDefault("NEOANALYZER_GT_DIR", "../workspace/gt"));
     private static final Set<String> EXCLUDED = Set.of(".git", "node_modules", "target", "build", "dist", ".angular");
 
     static boolean hasEcommerce() {

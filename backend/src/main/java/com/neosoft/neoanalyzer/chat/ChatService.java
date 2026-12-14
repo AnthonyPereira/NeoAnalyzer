@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.neosoft.neoanalyzer.common.SecretMasker;
+import com.neosoft.neoanalyzer.security.SecretMasker;
 import com.neosoft.neoanalyzer.inventory.InventoryQueries;
 import com.neosoft.neoanalyzer.llm.ChatMessage;
 import com.neosoft.neoanalyzer.llm.LlmCallContext;
@@ -145,7 +145,7 @@ public class ChatService {
         }
         if (analysisId != null) {
             if ((m = ENDPOINTS.matcher(q)).matches() && endpointsRemainderIsEmpty(m.group(1), analysisId)) {
-                return endpoints(analysisId);
+                return listEndpoints(analysisId);
             }
             if (CLASSES.matcher(q).find()) {
                 return countClasses(analysisId);
@@ -333,7 +333,7 @@ public class ChatService {
         return true;
     }
 
-    private ChatResponse endpoints(long analysisId) {
+    private ChatResponse listEndpoints(long analysisId) {
         List<Object[]> rows = jdbc.query("SELECT http_method, path, controller_fqn, method_name, file_path, line FROM endpoints "
                 + "WHERE analysis_id = ? ORDER BY path, http_method", (rs, i) -> new Object[] {rs.getString(1), rs.getString(2),
                 rs.getString(3), rs.getString(4), rs.getString(5), rs.getObject(6)}, analysisId);

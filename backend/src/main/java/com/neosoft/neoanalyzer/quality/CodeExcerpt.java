@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import com.neosoft.neoanalyzer.common.SecretMasker;
+import com.neosoft.neoanalyzer.security.SecretMasker;
 
 /** Extrait de code lu dans le clone local : secrets masqués, taille bornée, lecture seule. */
 final class CodeExcerpt {

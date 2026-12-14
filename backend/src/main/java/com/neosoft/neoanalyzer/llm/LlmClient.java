@@ -12,7 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import com.neosoft.neoanalyzer.common.SecretMasker;
+import com.neosoft.neoanalyzer.security.SecretMasker;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import org.slf4j.Logger;
@@ -408,13 +408,13 @@ public class LlmClient {
 		Map<String, String> fields = new LinkedHashMap<>();
 		if (type.isRecord()) {
 			for (RecordComponent c : type.getRecordComponents()) {
-				fields.put(c.getName(), simple(c.getGenericType().getTypeName()));
+				fields.put(c.getName(), shortenName(c.getGenericType().getTypeName()));
 			}
 		}
 		else {
 			for (var f : type.getDeclaredFields()) {
 				if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
-					fields.put(f.getName(), simple(f.getGenericType().getTypeName()));
+					fields.put(f.getName(), shortenName(f.getGenericType().getTypeName()));
 				}
 			}
 		}
@@ -422,7 +422,7 @@ public class LlmClient {
 				.collect(Collectors.joining(", ", "{", "}"));
 	}
 
-	private static String simple(String typeName) {
+	private static String shortenName(String typeName) {
 		return typeName.replaceAll("[\\w$]+\\.", "");
 	}
 

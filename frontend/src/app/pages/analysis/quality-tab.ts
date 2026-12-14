@@ -4,8 +4,8 @@ import { ApiService } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
 import { Finding, FindingStatus, Refactoring } from '../../core/models';
 import { sevClass, sevRank, until } from '../../core/util';
-import { DiffComponent } from '../../shared/diff';
-import { SrcLinkComponent } from '../../shared/src-link';
+import { DiffComponent } from '../../refactoring/diff';
+import { SrcLinkComponent } from '../../source/src-link';
 
 export const STATUSES: [FindingStatus, string][] = [['TODO', 'À traiter'], ['CONFIRMED', 'Confirmé'], ['FALSE_POSITIVE', 'Faux positif'], ['FIXED', 'Corrigé']];
 

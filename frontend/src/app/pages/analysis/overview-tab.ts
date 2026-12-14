@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, effect, inject, input, signal } fro
 import { until } from '../../core/util';
 import { ApiService } from '../../core/api.service';
 import { AnalysisStep, Inventory } from '../../core/models';
-import { SrcLinkComponent } from '../../shared/src-link';
+import { SrcLinkComponent } from '../../source/src-link';
 import { RouterLink } from '@angular/router';
 
 @Component({

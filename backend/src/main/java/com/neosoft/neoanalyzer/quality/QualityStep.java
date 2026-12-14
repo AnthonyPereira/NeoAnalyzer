@@ -160,13 +160,13 @@ public class QualityStep implements AnalysisStep {
             int methods = Math.max(0, t.methods() - acc[0]);
             int complexity = Math.max(0, t.complexity() - acc[1]);
             if (t.loc() > GOD_LOC || methods > GOD_METHODS || complexity > GOD_COMPLEXITY) {
-                out.add(add(id, "GOD_CLASS", "Classe trop grosse : " + simple(t.fqn()) + " (" + t.loc() + " lignes, "
+                out.add(add(id, "GOD_CLASS", "Classe trop grosse : " + shortenName(t.fqn()) + " (" + t.loc() + " lignes, "
                         + methods + " méthodes, complexité " + complexity + ")", "HIGH", t.file(), t.start(),
                         t.end(), "loc=" + t.loc() + ", méthodes=" + methods + ", complexité=" + complexity,
                         "SRP", t, Map.of("loc", t.loc(), "methods", methods, "complexity", complexity)));
             }
             if (t.fanOut() > HIGH_FAN_OUT) {
-                out.add(add(id, "HIGH_COUPLING", "Couplage élevé : " + simple(t.fqn()) + " dépend de " + t.fanOut()
+                out.add(add(id, "HIGH_COUPLING", "Couplage élevé : " + shortenName(t.fqn()) + " dépend de " + t.fanOut()
                         + " classes", "MEDIUM", t.file(), t.start(), t.end(), "fan-out=" + t.fanOut(), "DIP", t,
                         Map.of("fanOut", t.fanOut())));
             }
@@ -186,12 +186,12 @@ public class QualityStep implements AnalysisStep {
             int cx = num(r.get("cx")).intValue();
             int len = e - s + 1;
             if (s > 0 && len > LONG_METHOD_LINES) {
-                out.add(add(id, "LONG_METHOD", "Méthode trop longue : " + simple(t.fqn()) + "." + name + " (" + len
+                out.add(add(id, "LONG_METHOD", "Méthode trop longue : " + shortenName(t.fqn()) + "." + name + " (" + len
                         + " lignes)", "MEDIUM", t.file(), s, e, "lignes=" + len, "SRP", t,
                         Map.of("method", name, "lines", len)));
             }
             if (s > 0 && cx > COMPLEX_METHOD) {
-                out.add(add(id, "COMPLEX_METHOD", "Méthode trop complexe : " + simple(t.fqn()) + "." + name
+                out.add(add(id, "COMPLEX_METHOD", "Méthode trop complexe : " + shortenName(t.fqn()) + "." + name
                         + " (complexité " + cx + ")", "MEDIUM", t.file(), s, e, "complexité=" + cx, "KISS", t,
                         Map.of("method", name, "complexity", cx)));
             }
@@ -260,10 +260,10 @@ public class QualityStep implements AnalysisStep {
             Integer line = firstOrNull(jdbc.queryForList("""
                     SELECT start_line FROM java_members WHERE analysis_id = ? AND type_id = ? AND kind = 'FIELD'
                     AND (type_name = ? OR type_name = ?) ORDER BY start_line LIMIT 1""", Integer.class, id, c.id(),
-                    to, simple(to)));
+                    to, shortenName(to)));
             int l = line == null ? c.start() : line;
-            out.add(add(id, "LAYER_VIOLATION", "Violation de couche : " + simple(c.fqn()) + " (contrôleur) dépend "
-                    + "directement de " + simple(to) + " (dépôt)", "MEDIUM", c.file(), l, l,
+            out.add(add(id, "LAYER_VIOLATION", "Violation de couche : " + shortenName(c.fqn()) + " (contrôleur) dépend "
+                    + "directement de " + shortenName(to) + " (dépôt)", "MEDIUM", c.file(), l, l,
                     c.fqn() + " → " + to, "Séparation des couches", c, Map.of("from", c.fqn(), "to", to)));
         }
         return out;
@@ -288,7 +288,7 @@ public class QualityStep implements AnalysisStep {
         Integer line = firstOrNull(jdbc.queryForList("""
                 SELECT start_line FROM java_members WHERE analysis_id = ? AND type_id = ? AND kind = 'FIELD'
                 AND (type_name = ? OR type_name = ?) ORDER BY start_line LIMIT 1""", Integer.class, id, from.id(), to,
-                simple(to)));
+                shortenName(to)));
         return line == null ? from
                 : new TypeInfo(from.id(), from.fqn(), from.file(), line, Math.max(line, from.end()), from.layer(),
                         from.loc(), from.methods(), from.complexity(), from.fanIn(), from.fanOut());
@@ -303,7 +303,7 @@ public class QualityStep implements AnalysisStep {
     }
 
     /** E5-04 : effort déterministe depuis le graphe (fan-in = nombre de classes impactées). */
-    static String effort(TypeInfo t) {
+    static String estimateEffort(TypeInfo t) {
         if (t == null) {
             return "M";
         }
@@ -328,7 +328,7 @@ public class QualityStep implements AnalysisStep {
                 INSERT INTO findings(analysis_id, category, rule, title, severity, file_path, start_line, end_line,
                   evidence, principle, ai_effort, extra, created_at) VALUES (?, 'QUALITY', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 RETURNING id""", Long.class, analysisId, rule, title, severity, file, start, end, evidence, principle,
-                effort(type), json.writeValueAsString(ex), java.time.Instant.now().toString());
+                estimateEffort(type), json.writeValueAsString(ex), java.time.Instant.now().toString());
         double score = type == null ? 0 : type.complexity() + type.fanIn();
         return new Cand(fid == null ? -1 : fid, rule, severity, title, file, start, end, type, score);
     }
@@ -342,7 +342,7 @@ public class QualityStep implements AnalysisStep {
         }
     }
 
-    private static String simple(String fqn) {
+    private static String shortenName(String fqn) {
         int i = fqn.lastIndexOf('.');
         return i < 0 ? fqn : fqn.substring(i + 1);
     }

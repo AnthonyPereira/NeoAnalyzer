@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.neosoft.neoanalyzer.common.NotFoundException;
+import com.neosoft.neoanalyzer.web.NotFoundException;
 import com.neosoft.neoanalyzer.javaanalysis.JavaQueries;
 import com.neosoft.neoanalyzer.llm.ChatMessage;
 import com.neosoft.neoanalyzer.llm.LlmCallContext;

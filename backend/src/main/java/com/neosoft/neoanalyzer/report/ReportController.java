@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
-import com.neosoft.neoanalyzer.common.NotFoundException;
+import com.neosoft.neoanalyzer.web.NotFoundException;
 import com.neosoft.neoanalyzer.ingest.AnalysisRepository;
 import com.neosoft.neoanalyzer.inventory.InventoryQueries;
 import com.neosoft.neoanalyzer.quality.QualityController;

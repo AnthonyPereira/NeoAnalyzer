@@ -8,7 +8,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.neosoft.neoanalyzer.common.SecretMasker;
+import com.neosoft.neoanalyzer.security.SecretMasker;
 
 /** E6-01 : détection de secrets codés en dur. Jamais de valeur en clair dans les constats. */
 final class SecretRules {

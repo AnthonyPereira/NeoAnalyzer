@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 
-import com.neosoft.neoanalyzer.common.SecretMasker;
+import com.neosoft.neoanalyzer.security.SecretMasker;
 import com.neosoft.neoanalyzer.llm.ChatMessage;
 import com.neosoft.neoanalyzer.llm.LlmCallContext;
 import com.neosoft.neoanalyzer.llm.LlmClient;

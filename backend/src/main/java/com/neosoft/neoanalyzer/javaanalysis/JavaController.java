@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.neosoft.neoanalyzer.common.NotFoundException;
+import com.neosoft.neoanalyzer.web.NotFoundException;
 import com.neosoft.neoanalyzer.javaanalysis.JavaQueries.CallRow;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -94,7 +94,7 @@ public class JavaController {
     }
 
     @GetMapping("/endpoints")
-    public ResponseEntity<?> endpoints(@PathVariable long id, @RequestParam(required = false) String format) {
+    public ResponseEntity<?> listEndpoints(@PathVariable long id, @RequestParam(required = false) String format) {
         q.requireAnalysis(id);
         List<Map<String, Object>> l = jdbc.query("SELECT * FROM endpoints WHERE analysis_id = ? ORDER BY path, http_method, id",
                 (rs, i) -> q.endpointMap(rs), id);

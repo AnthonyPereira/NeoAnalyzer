@@ -5,8 +5,8 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { errorMessage } from '../../core/errors';
 import { Architecture, ClassUml, JavaEndpoint, JavaPackage, JavaType, PackageUml, SequenceUml, Source } from '../../core/models';
-import { MermaidDiagramComponent } from '../../shared/mermaid-diagram';
-import { SrcLinkComponent } from '../../shared/src-link';
+import { MermaidDiagramComponent } from '../../diagram/mermaid-diagram';
+import { SrcLinkComponent } from '../../source/src-link';
 
 @Component({
   selector: 'app-architecture-tab',
@@ -42,7 +42,7 @@ import { SrcLinkComponent } from '../../shared/src-link';
       <label>Endpoint <select [ngModel]="ep()" (ngModelChange)="ep.set($event)">
         <option [ngValue]="null">— choisir —</option>@for (e of endpoints(); track e.id) { <option [ngValue]="e.id">{{ e.method }} {{ e.path }}</option> }</select></label>
       <label><input type="checkbox" [ngModel]="ai()" (ngModelChange)="ai.set($event)" /> Mise en forme IA</label>
-      <a class="btn secondary small" [href]="csvUrl()" download="endpoints.csv">Exporter les endpoints (CSV)</a>
+      <a class="btn secondary small" [href]="buildCsvUrl()" download="endpoints.csv">Exporter les endpoints (CSV)</a>
     </div>
     @if (seqErr()) { <div class="alert" role="alert">{{ seqErr() }}</div> }
     @if (seq(); as s) {
@@ -121,6 +121,6 @@ export class ArchitectureTab {
       this.api.sequenceUml(id, ep, ai).pipe(until(oc)).subscribe({ next: (s) => this.seq.set(s), error: (e) => { this.seq.set(null); this.seqErr.set(errorMessage(e)); } });
     });
   }
-  csvUrl() { return this.api.endpointsCsvUrl(this.analysisId()); }
+  buildCsvUrl() { return this.api.endpointsCsvUrl(this.analysisId()); }
   text(u: unknown) { return typeof u === 'string' ? u : JSON.stringify(u); }
 }

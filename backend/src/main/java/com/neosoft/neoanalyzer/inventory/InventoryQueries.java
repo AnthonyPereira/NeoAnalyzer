@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-import com.neosoft.neoanalyzer.common.NotFoundException;
+import com.neosoft.neoanalyzer.web.NotFoundException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -184,7 +184,7 @@ public class InventoryQueries {
 
     // ---------------------------------------------------------------- catalogue
 
-    public List<Map<String, Object>> catalog() {
+    public List<Map<String, Object>> listCatalog() {
         Map<Long, int[]> counts = severityCounts();
         List<Map<String, Object>> out = new ArrayList<>();
         List<Map<String, Object>> rows = jdbc.queryForList("""
@@ -229,7 +229,7 @@ public class InventoryQueries {
         List<Map<String, Object>> nodes = new ArrayList<>();
         List<Map<String, String>> edges = new ArrayList<>();
         Set<String> techIds = new LinkedHashSet<>();
-        for (Map<String, Object> app : catalog()) {
+        for (Map<String, Object> app : listCatalog()) {
             String appId = "app:" + app.get("repoId");
             Map<String, Object> n = new LinkedHashMap<>();
             n.put("id", appId);

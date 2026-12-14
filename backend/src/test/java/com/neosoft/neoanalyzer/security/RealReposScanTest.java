@@ -28,8 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @EnabledIf("reposPresent")
 class RealReposScanTest {
 
-    static final Path WORKSPACE = Path.of("../workspace/gt").toAbsolutePath().normalize();
-    static final Path FALLBACK = Path.of("../workspace/gt");
+    static final Path GT = Path.of(System.getenv().getOrDefault("NEOANALYZER_GT_DIR", "../workspace/gt"));
     static final Map<String, String[]> RULES = Map.of(
             "SQL_INJECTION", new String[] {"SQL_INJECTION"},
             "HARDCODED_SECRET", new String[] {"SECRET_"},
@@ -45,7 +44,7 @@ class RealReposScanTest {
     @Autowired JsonMapper mapper;
 
     static Path root() {
-        return Files.isDirectory(WORKSPACE) ? WORKSPACE : FALLBACK;
+        return GT;
     }
 
     static boolean reposPresent() {

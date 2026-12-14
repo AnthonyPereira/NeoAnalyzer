@@ -256,7 +256,7 @@ public final class MermaidRenderer {
     public record Sequence(String mermaid, List<String> uncertain) {
     }
 
-    private static String simple(String fqn) {
+    private static String shortenName(String fqn) {
         int i = fqn.lastIndexOf('.');
         return i < 0 ? fqn : fqn.substring(i + 1);
     }
@@ -281,7 +281,7 @@ public final class MermaidRenderer {
         StringBuilder sb = new StringBuilder("sequenceDiagram\n");
         sb.append("    actor Client\n");
         for (String p : participants) {
-            sb.append("    participant ").append(ids.of(p)).append(" as ").append(simple(p).replaceAll("[^A-Za-z0-9_ ]", "")).append('\n');
+            sb.append("    participant ").append(ids.of(p)).append(" as ").append(shortenName(p).replaceAll("[^A-Za-z0-9_ ]", "")).append('\n');
         }
         List<String> uncertain = new ArrayList<>();
         sb.append("    Client->>").append(ids.of(controller)).append(": ").append(httpMethod).append(' ')
@@ -313,8 +313,8 @@ public final class MermaidRenderer {
         }
         for (CallRow c : byCaller.getOrDefault(fqn + "#" + method, List.of())) {
             if (!c.resolved()) {
-                uncertain.add(simple(c.fromFqn()) + "." + c.fromMethod() + " -> "
-                        + (c.toFqn() == null ? "?" : simple(c.toFqn())) + "." + c.toMethod()
+                uncertain.add(shortenName(c.fromFqn()) + "." + c.fromMethod() + " -> "
+                        + (c.toFqn() == null ? "?" : shortenName(c.toFqn())) + "." + c.toMethod()
                         + (c.filePath() != null ? " (" + c.filePath() + ":" + c.line() + ")" : ""));
             }
             if (c.toFqn() == null) {

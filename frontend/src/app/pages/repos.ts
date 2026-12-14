@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { AnalysisDetail, Repo, StartResult, SyncStatus } from '../core/models';
 
-const icon = (s: string) => ({ DONE: '✅', FAILED: '❌', ERROR: '❌', SKIPPED: '⏭', RUNNING: '⏳', PENDING: '⏳' } as Record<string, string>)[s] ?? '•';
+const statusIcon = (s: string) => ({ DONE: '✅', FAILED: '❌', ERROR: '❌', SKIPPED: '⏭', RUNNING: '⏳', PENDING: '⏳' } as Record<string, string>)[s] ?? '•';
 
 @Component({
   selector: 'app-repos',
@@ -50,7 +50,7 @@ const icon = (s: string) => ({ DONE: '✅', FAILED: '❌', ERROR: '❌', SKIPPED
               } @else { <span class="muted">jamais</span> }
               @if (progress()[r.id]; as p) {
                 <ul class="steps">
-                  @for (s of p.steps; track s.step) { <li>{{ icon(s.status) }} {{ s.step }} @if (s.message) { <span [class.err]="s.status === 'FAILED' || s.status === 'ERROR'">— {{ s.message }}</span> }</li> }
+                  @for (s of p.steps; track s.step) { <li>{{ iconFor(s.status) }} {{ s.step }} @if (s.message) { <span [class.err]="s.status === 'FAILED' || s.status === 'ERROR'">— {{ s.message }}</span> }</li> }
                 </ul>
                 @if (p.error) { <div class="alert">{{ p.error }}</div> }
                 @if (p.status === 'DONE') { <a [routerLink]="['/analyses', p.id]">Ouvrir la fiche</a> }
@@ -81,7 +81,7 @@ export class ReposPage {
   readonly starting = signal(new Set<number>());
   readonly loaded = signal(false);
   local = { name: '', path: '', branch: 'main' };
-  icon = icon;
+  iconFor = statusIcon;
   private watched = new Map<number, number>(); // analysisId -> repoId
   private destroyRef: DestroyRef | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;

@@ -1,6 +1,6 @@
 package com.neosoft.neoanalyzer.security;
 
-import com.neosoft.neoanalyzer.common.SecretMasker;
+import com.neosoft.neoanalyzer.security.SecretMasker;
 
 /** Masquage des preuves du scanner : lignes bornées puis motifs élargis de {@link SecretMasker}. */
 final class Masking {

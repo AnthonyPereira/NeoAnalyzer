@@ -365,7 +365,7 @@ public class JavaSourceParser {
             dep(e.fqn(), r, "IMPLEMENTS");
         }
 
-        String layer = layer(td, ann, kind, isInterface, superNames);
+        String layer = detectLayer(td, ann, kind, isInterface, superNames);
         layerByFqn.put(e.fqn(), layer);
 
         boolean implicitPublic = isInterface || "ANNOTATION".equals(kind);
@@ -402,7 +402,7 @@ public class JavaSourceParser {
             } else if (b instanceof MethodDeclaration m) {
                 members.add(new Member("METHOD", m.getNameAsString(), m.getSignature().asString(),
                         m.getType().asString(), visibility(m, implicitPublic), m.isStatic(),
-                        annNames(m.getAnnotations()), line(m, true), line(m, false), complexity(m)));
+                        annNames(m.getAnnotations()), line(m, true), line(m, false), computeComplexity(m)));
                 for (String t : repoTypesIn(e, m.getType())) {
                     dep(e.fqn(), t, "USES");
                 }
@@ -413,7 +413,7 @@ public class JavaSourceParser {
             } else if (b instanceof ConstructorDeclaration c) {
                 members.add(new Member("CONSTRUCTOR", c.getNameAsString(), c.getSignature().asString(), null,
                         visibility(c, false), false, annNames(c.getAnnotations()), line(c, true), line(c, false),
-                        complexity(c)));
+                        computeComplexity(c)));
                 usesOfCallable(e, c);
             }
         }
@@ -456,7 +456,7 @@ public class JavaSourceParser {
         return implicitPublic ? "public" : "package";
     }
 
-    private static String layer(TypeDeclaration<?> td, List<String> ann, String kind, boolean isInterface,
+    private static String detectLayer(TypeDeclaration<?> td, List<String> ann, String kind, boolean isInterface,
                                 List<String> superNames) {
         if (ann.contains("RestController") || ann.contains("Controller")) {
             return "CONTROLLER";
@@ -484,7 +484,7 @@ public class JavaSourceParser {
 
     // ---------------------------------------------------------------- complexité
 
-    static int complexity(Node n) {
+    static int computeComplexity(Node n) {
         int c = 1;
         c += n.findAll(IfStmt.class).size();
         c += n.findAll(ForStmt.class).size();

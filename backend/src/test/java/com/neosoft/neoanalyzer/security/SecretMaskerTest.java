@@ -1,4 +1,4 @@
-package com.neosoft.neoanalyzer.common;
+package com.neosoft.neoanalyzer.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
