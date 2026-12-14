@@ -54,7 +54,7 @@ class QualityTest {
         id = ctx.analysisId();
         List<String> lines = new ArrayList<>();
         for (int i = 1; i <= 700; i++) {
-            lines.add(i == 5 ? "    String password=hunter2secret99;" : "    int v" + i + " = " + i + ";");
+            lines.add(i == 5 ? "    String password=\"hunter2secret99\";" : "    int v" + i + " = " + i + ";");
         }
         Files.createDirectories(dir.resolve("src"));
         Files.write(dir.resolve("src/God.java"), lines);

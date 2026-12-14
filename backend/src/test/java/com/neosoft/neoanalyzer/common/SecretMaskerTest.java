@@ -41,4 +41,141 @@ class SecretMaskerTest {
 	void leavesPlainTextUntouched() {
 		assertThat(SecretMasker.maskInText("public class Foo {}")).isEqualTo("public class Foo {}");
 	}
+
+	@Test
+	void masksQuotedJsonKey() {
+		assertThat(SecretMasker.maskInText("{\"password\": \"hunter22\"}", "a.json"))
+				.doesNotContain("hunter22").contains("****");
+	}
+
+	@Test
+	void masksJwtSecretKey() {
+		assertThat(SecretMasker.maskInText("JWT_SECRET_KEY=abcd1234efgh"))
+				.doesNotContain("abcd1234efgh").contains("****");
+	}
+
+	@Test
+	void masksCamelCaseSecretKey() {
+		assertThat(SecretMasker.maskInText("secretKey: abcd1234efgh", "a.yml"))
+				.doesNotContain("abcd1234efgh").contains("****");
+	}
+
+	@Test
+	void masksSecretKeyLiteral() {
+		assertThat(SecretMasker.maskInText("SECRET_KEY = \"abcd1234efgh\"", "a.py"))
+				.doesNotContain("abcd1234efgh").contains("****");
+	}
+
+	@Test
+	void masksPrivateKeyProperty() {
+		assertThat(SecretMasker.maskInText("private-key: abcd1234efgh", "a.yml"))
+				.doesNotContain("abcd1234efgh").contains("****");
+	}
+
+	@Test
+	void masksPwd() {
+		assertThat(SecretMasker.maskInText("pwd=abcd1234efgh"))
+				.doesNotContain("abcd1234efgh").contains("****");
+	}
+
+	@Test
+	void masksGitlabToken() {
+		assertThat(SecretMasker.maskInText("x glpat" + "-FakeFakeFakeFake1234"))
+				.doesNotContain("FakeFakeFakeFake1234").contains("****");
+	}
+
+	@Test
+	void masksAkiaKey() {
+		assertThat(SecretMasker.maskInText("x AKIAFAKEFAKEFAKE1234"))
+				.doesNotContain("FAKEFAKEFAKE1234").contains("****");
+	}
+
+	@Test
+	void masksAsiaKey() {
+		assertThat(SecretMasker.maskInText("x ASIAFAKEFAKEFAKE1234"))
+				.doesNotContain("FAKEFAKEFAKE1234").contains("****");
+	}
+
+	@Test
+	void masksJwt() {
+		assertThat(SecretMasker.maskInText("x eyJfakefakefake.eyJfakefakefake.fakesignature123"))
+				.doesNotContain("fakefakefake.eyJ").contains("****");
+	}
+
+	@Test
+	void masksUrlCredentials() {
+		assertThat(SecretMasker.maskInText("db: jdbc:postgresql://user:FakePass99@host/db"))
+				.doesNotContain("FakePass99").contains("****");
+	}
+
+	@Test
+	void masksWholePemBlockKeepingLines() {
+		String pem = "-----BEGIN RSA " + "PRIVATE KEY-----\nFAKEFAKEFAKEFAKEFAKE\nZmFrZQ==\n-----END RSA PRIVATE KEY-----\nfin";
+		String out = SecretMasker.maskInText(pem);
+		assertThat(out).doesNotContain("FAKEFAKE").doesNotContain("ZmFrZQ").endsWith("-----END RSA PRIVATE KEY-----\nfin");
+		assertThat(out.lines().count()).isEqualTo(pem.lines().count());
+	}
+
+	@Test
+	void leavesCodeExpressionsUntouched() {
+		for (String code : new String[] {"this.password = password;", "const token = this.auth.getToken();",
+				"String q = \"select * from t where password = '\" + p + \"'\";", "log.info(\"token: \" + id);"}) {
+			assertThat(SecretMasker.maskInText(code, "A.java")).isEqualTo(code);
+			assertThat(SecretMasker.maskBroadly(code, "a.ts")).isEqualTo(code);
+		}
+	}
+
+	@Test
+	void masksLiteralInCode() {
+		assertThat(SecretMasker.maskInText("String password = \"abcd1234efgh\";", "A.java"))
+				.doesNotContain("abcd1234efgh").contains("****");
+	}
+
+	@Test
+	void masksSpringDefaultInCode() {
+		assertThat(SecretMasker.maskInText("@Value(\"${jwt.secret:abcd1234efgh}\")", "A.java"))
+				.doesNotContain("abcd1234efgh").contains("****");
+	}
+
+	@Test
+	void masksUnquotedValueInProperties() {
+		assertThat(SecretMasker.maskInText("DB_PASSWORD=abcd1234efgh", "a.properties"))
+				.doesNotContain("abcd1234efgh").contains("****");
+	}
+
+	@Test
+	void masksWholeValueWithDelimitersInProperties() {
+		assertThat(SecretMasker.maskInText("db.password=abc def,ghi;jkl*mno", "a.properties"))
+				.doesNotContain("def,ghi;jkl").contains("****");
+	}
+
+	@Test
+	void masksUnquotedValueInEnv() {
+		assertThat(SecretMasker.maskInText("DB_PASSWORD=abcd1234efgh", ".env"))
+				.doesNotContain("abcd1234efgh").contains("****");
+	}
+
+	@Test
+	void masksWholeValueWithDelimitersInEnv() {
+		assertThat(SecretMasker.maskInText("db.password=abc def,ghi;jkl*mno", ".env"))
+				.doesNotContain("def,ghi;jkl").contains("****");
+	}
+
+	@Test
+	void masksUnquotedValueInYaml() {
+		assertThat(SecretMasker.maskInText("password: abcd 1234efgh", "a.yml"))
+				.doesNotContain("1234efgh").contains("****");
+	}
+
+	@Test
+	void masksUnquotedValueInJson() {
+		assertThat(SecretMasker.maskInText("{\"token\": 1234567890123}", "a.json"))
+				.doesNotContain("1234567890123").contains("****");
+	}
+
+	@Test
+	void masksWholeQuotedValue() {
+		assertThat(SecretMasker.maskInText("String password = \"abc def,ghi;jkl*mno\";", "A.java"))
+				.doesNotContain("def,ghi;jkl").contains("****");
+	}
 }

@@ -205,7 +205,7 @@ public class RepoController {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("path", path);
         out.put("language", lang.get(0).isEmpty() ? null : lang.get(0));
-        out.put("content", masker.mask(content));
+        out.put("content", masker.mask(path, content));
         return out;
     }
 

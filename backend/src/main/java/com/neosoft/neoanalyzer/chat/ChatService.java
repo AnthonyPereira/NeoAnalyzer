@@ -488,7 +488,7 @@ public class ChatService {
         for (Candidate c : found) {
             String loc = SecretMasker.maskInText(c.filePath() != null ? c.filePath() + (c.start() != null ? ":" + c.start() + "-" + c.end() : "") : "fiche " + c.label());
             String text = c.content().length() > EXCERPT_CHARS ? c.content().substring(0, EXCERPT_CHARS) : c.content();
-            String block = "[" + (sent.size() + 1) + "] (" + c.kind() + ") " + loc + "\n" + SecretMasker.maskInText(text) + "\n\n";
+            String block = "[" + (sent.size() + 1) + "] (" + c.kind() + ") " + loc + "\n" + SecretMasker.maskInText(text, "CODE".equals(c.kind()) ? c.filePath() : null) + "\n\n";
             if (TokenBudget.estimate(block) > room) {
                 break;
             }

@@ -54,7 +54,7 @@ final class ConfigRules {
             value = value.replaceAll("\\s+#.*$", "").strip().replaceAll("^[\"']|[\"']$", "");
             String k = key.toLowerCase(Locale.ROOT);
             int line = i + 1;
-            String evidence = SecretRules.trim(Masking.maskAll(trimmed));
+            String evidence = SecretRules.trim(Masking.maskFile(path, trimmed));
             if (k.endsWith("server.error.include-stacktrace") && value.equalsIgnoreCase("always")) {
                 out.add(new ScanFinding("STACKTRACE_EXPOSED", "Stack traces renvoyées aux clients (include-stacktrace=always)",
                         "MEDIUM", path, line, evidence, "CWE-209"));
