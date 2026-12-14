@@ -74,38 +74,41 @@ class RepoSyncServiceTest {
 
     @Test
     void noArchiveWhenSourceFails() {
-        jdbc.update("INSERT INTO repos(full_name, name, source) VALUES ('test/old', 'old', 'GITHUB')");
+        jdbc.update("INSERT INTO repos(full_name, name, source) VALUES ('AnthonyPereira/old', 'old', 'GITHUB')");
         MockRestServiceServer server = mockServer();
         server.expect(requestTo("https://api.github.com/users/AnthonyPereira/repos?per_page=100&page=1"))
                 .andRespond(withServerError());
 
         sync.sync(true);
 
-        assertThat(sync.status().errors()).isNotEmpty();
-        assertThat(sync.status().errors().get(0)).contains("GitHub");
+        assertThat(sync.getStatus().errors()).isNotEmpty();
+        assertThat(sync.getStatus().errors().get(0)).contains("GitHub");
         // erreur GitHub : le dépôt n'est PAS archivé
-        assertThat(repos.findByFullName("test/old")).isNotNull();
+        assertThat(repos.findByFullName("AnthonyPereira/old")).isNotNull();
         server.verify();
     }
 
     @Test
     void archivesAndUpsertsOnSuccess() {
         MockRestServiceServer server = mockServer();
-        jdbc.update("INSERT INTO repos(full_name, name, source) VALUES ('test/old', 'old', 'GITHUB')");
+        jdbc.update("INSERT INTO repos(full_name, name, source) VALUES ('AnthonyPereira/old', 'old', 'GITHUB')");
         server.expect(requestTo("https://api.github.com/users/AnthonyPereira/repos?per_page=100&page=1"))
                 .andRespond(withSuccess("""
-                        [{"full_name":"test/new","name":"new","private":false,"default_branch":"main",\
-                        "language":"Java","size":10,"pushed_at":"2026-02-02T00:00:00Z"}]
+                        [{"full_name":"AnthonyPereira/new","name":"new","private":false,"default_branch":"main",\
+                        "language":"Java","size":10,"pushed_at":"2026-02-02T00:00:00Z"},\
+                         {"full_name":"other/repo","name":"repo","private":false}]
                         """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo("https://api.github.com/repos/test/new/languages"))
+        server.expect(requestTo("https://api.github.com/repos/AnthonyPereira/new/languages"))
                 .andRespond(withSuccess("{\"Java\": 100}", MediaType.APPLICATION_JSON));
 
         sync.sync(true);
 
-        assertThat(sync.status().errors()).isEmpty();
-        assertThat(repos.findByFullName("test/old")).isNull();   // absent de la liste : archivé
-        assertThat(repos.findByFullName("test/new")).isNotNull(); // présent : créé
-        assertThat(sync.status().lastSyncAt()).isNotNull();
+        assertThat(sync.getStatus().errors()).isEmpty();
+        assertThat(repos.findByFullName("AnthonyPereira/old")).isNull();   // absent de la liste : archivé
+        assertThat(repos.findByFullName("AnthonyPereira/new")).isNotNull(); // présent : créé
+        // règle du projet : les dépôts hors compte AnthonyPereira sont ignorés
+        assertThat(repos.findByFullName("other/repo")).isNull();
+        assertThat(sync.getStatus().lastSyncAt()).isNotNull();
         server.verify();
     }
 
@@ -119,7 +122,7 @@ class RepoSyncServiceTest {
         sync.sync(true);
 
         assertThat(repos.findByFullName("gitlab:me/proj")).isNull();
-        assertThat(sync.status().errors()).isEmpty();
+        assertThat(sync.getStatus().errors()).isEmpty();
     }
 
     @Test
@@ -130,7 +133,21 @@ class RepoSyncServiceTest {
         sync.sync(true);
         // deuxième appel sans force dans les 30 s : aucune nouvelle requête
         sync.sync(false);
-        assertThat(sync.status().lastSyncAt()).isNotNull();
+        assertThat(sync.getStatus().lastSyncAt()).isNotNull();
         server.verify();
+    }
+
+    @Test
+    void minIntervalIsThirtySecondsWithGithubToken() {
+        sync = new RepoSyncService(new GithubClient(builder, "un-jeton", "AnthonyPereira"),
+                new GitlabClient(builder, "https://gitlab.com", ""), repos, mapper);
+        assertThat(sync.minIntervalSeconds()).isEqualTo(30);
+    }
+
+    @Test
+    void minIntervalIsTenMinutesWithoutGithubToken() {
+        sync = new RepoSyncService(new GithubClient(builder, "", "AnthonyPereira"),
+                new GitlabClient(builder, "https://gitlab.com", ""), repos, mapper);
+        assertThat(sync.minIntervalSeconds()).isEqualTo(600);
     }
 }

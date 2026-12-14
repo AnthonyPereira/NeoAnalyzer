@@ -67,21 +67,21 @@ public class SettingsService {
         this.repos = repos;
         this.pipeline = pipeline;
         this.current = new Current(
-                or(env.getProperty("GITHUB_USER"), "AnthonyPereira"),
-                or(env.getProperty("GITHUB_TOKEN"), ""),
-                or(env.getProperty("GITLAB_URL"), "https://gitlab.com"),
-                or(env.getProperty("GITLAB_TOKEN"), ""),
-                or(env.getProperty("LLM_BASE_URL"), ""),
-                or(env.getProperty("LLM_API_KEY"), ""),
-                or(env.getProperty("LLM_MODEL"), ""),
+                getOrDefault(env.getProperty("GITHUB_USER"), "AnthonyPereira"),
+                getOrDefault(env.getProperty("GITHUB_TOKEN"), ""),
+                getOrDefault(env.getProperty("GITLAB_URL"), "https://gitlab.com"),
+                getOrDefault(env.getProperty("GITLAB_TOKEN"), ""),
+                getOrDefault(env.getProperty("LLM_BASE_URL"), ""),
+                getOrDefault(env.getProperty("LLM_API_KEY"), ""),
+                getOrDefault(env.getProperty("LLM_MODEL"), ""),
                 parseInt(env.getProperty("LLM_CONTEXT_TOKENS"), 32000),
                 parseInt(env.getProperty("LLM_OUTPUT_RESERVE"), 4000),
                 parseBool(env.getProperty("LLM_JSON_MODE"), true),
                 parseInt(env.getProperty("LLM_TIMEOUT_SECONDS"), 60),
-                or(env.getProperty("EMBEDDINGS_MODEL"), ""));
+                getOrDefault(env.getProperty("EMBEDDINGS_MODEL"), ""));
     }
 
-    public Settings current() {
+    public Settings getSettings() {
         Current c = current;
         return new Settings(c.githubUser(), !c.githubToken().isBlank(), c.gitlabUrl(), !c.gitlabToken().isBlank(),
                 c.llmBaseUrl(), !c.llmApiKey().isBlank(), c.llmModel(), c.llmContextTokens(), c.llmOutputReserve(),
@@ -89,46 +89,50 @@ public class SettingsService {
     }
 
     /** Valide toutes les règles puis applique : .env, reconfiguration, synchronisation, analyses. */
-    public UpdateResult apply(UpdateRequest req) {
+    public synchronized UpdateResult apply(UpdateRequest req) {
         Current cur = current;
         List<String> warnings = new ArrayList<>();
 
-        String githubUser = blank(req.githubUser()) ? cur.githubUser() : req.githubUser().trim();
+        checkSecret("githubToken", req.githubToken());
+        checkSecret("gitlabToken", req.gitlabToken());
+        checkSecret("llmApiKey", req.llmApiKey());
+
+        String githubUser = isBlank(req.githubUser()) ? cur.githubUser() : req.githubUser().trim();
         if (!"AnthonyPereira".equalsIgnoreCase(githubUser)) {
             throw new IllegalArgumentException(
                     "Seul le compte GitHub AnthonyPereira est autorisé (règle du projet).");
         }
         String githubToken = resolveSecret(req.githubToken(), req.clearGithubToken(), cur.githubToken());
-        if (given(req.githubToken())) {
+        if (hasText(req.githubToken())) {
             checkGithubToken(req.githubToken().trim());
         }
 
-        String gitlabUrl = blank(req.gitlabUrl()) ? cur.gitlabUrl() : req.gitlabUrl().trim();
+        String gitlabUrl = isBlank(req.gitlabUrl()) ? cur.gitlabUrl() : req.gitlabUrl().trim();
         validateGitlabUrl(gitlabUrl);
         boolean gitlabUrlChanged = !gitlabUrl.equals(cur.gitlabUrl());
         if (gitlabUrlChanged && !cur.gitlabToken().isBlank() && !Boolean.TRUE.equals(req.clearGitlabToken())
-                && !given(req.gitlabToken())) {
+                && !hasText(req.gitlabToken())) {
             throw new IllegalArgumentException(
                     "L'URL GitLab change : fournir un nouveau gitlabToken ou clearGitlabToken.");
         }
         String gitlabToken = resolveSecret(req.gitlabToken(), req.clearGitlabToken(), cur.gitlabToken());
-        if (given(req.gitlabToken())) {
+        if (hasText(req.gitlabToken())) {
             checkGitlabToken(gitlabUrl, gitlabToken);
         }
 
-        String llmBaseUrl = blank(req.llmBaseUrl()) ? cur.llmBaseUrl() : req.llmBaseUrl().trim();
+        String llmBaseUrl = isBlank(req.llmBaseUrl()) ? cur.llmBaseUrl() : req.llmBaseUrl().trim();
         if (!llmBaseUrl.isBlank() && !llmBaseUrl.matches("https?://.*")) {
             throw new IllegalArgumentException("L'URL du modèle doit commencer par http:// ou https://.");
         }
         boolean llmBaseUrlChanged = !llmBaseUrl.equals(cur.llmBaseUrl());
         if (llmBaseUrlChanged && !cur.llmApiKey().isBlank() && !Boolean.TRUE.equals(req.clearLlmApiKey())
-                && !given(req.llmApiKey())) {
+                && !hasText(req.llmApiKey())) {
             throw new IllegalArgumentException(
                     "L'URL du modèle change : fournir une nouvelle llmApiKey ou clearLlmApiKey.");
         }
         String llmApiKey = resolveSecret(req.llmApiKey(), req.clearLlmApiKey(), cur.llmApiKey());
 
-        String llmModel = blank(req.llmModel()) ? cur.llmModel() : req.llmModel().trim();
+        String llmModel = isBlank(req.llmModel()) ? cur.llmModel() : req.llmModel().trim();
         String embeddingsModel = req.embeddingsModel() == null ? cur.embeddingsModel() : req.embeddingsModel().trim();
         boolean llmJsonMode = req.llmJsonMode() == null ? cur.llmJsonMode() : req.llmJsonMode();
         int llmContextTokens = req.llmContextTokens() == null ? cur.llmContextTokens() : req.llmContextTokens();
@@ -146,16 +150,19 @@ public class SettingsService {
         }
 
         // Rien n'est modifié si une règle a échoué : à partir d'ici, toutes les validations sont passées.
-        envFile.update(envValues(githubUser, githubToken, gitlabUrl, gitlabToken, llmBaseUrl, llmApiKey, llmModel,
+        envFile.update(buildEnvValues(githubUser, githubToken, gitlabUrl, gitlabToken, llmBaseUrl, llmApiKey, llmModel,
                 llmContextTokens, llmOutputReserve, llmJsonMode, llmTimeoutSeconds, embeddingsModel));
 
         boolean githubChanged = !githubToken.equals(cur.githubToken())
                 || !githubUser.equalsIgnoreCase(cur.githubUser());
         boolean gitlabChanged = gitlabUrlChanged || !gitlabToken.equals(cur.gitlabToken());
-        boolean llmChanged = !llmBaseUrl.equals(cur.llmBaseUrl()) || !llmApiKey.equals(cur.llmApiKey())
-                || !llmModel.equals(cur.llmModel()) || !embeddingsModel.equals(cur.embeddingsModel())
-                || llmJsonMode != cur.llmJsonMode() || llmContextTokens != cur.llmContextTokens()
-                || llmOutputReserve != cur.llmOutputReserve() || llmTimeoutSeconds != cur.llmTimeoutSeconds();
+        boolean llmUrlChanged = !llmBaseUrl.equals(cur.llmBaseUrl());
+        boolean llmModelChanged = !llmModel.equals(cur.llmModel());
+        boolean llmJsonModeChanged = llmJsonMode != cur.llmJsonMode();
+        boolean llmChanged = llmUrlChanged || !llmApiKey.equals(cur.llmApiKey()) || llmModelChanged
+                || !embeddingsModel.equals(cur.embeddingsModel()) || llmJsonModeChanged
+                || llmContextTokens != cur.llmContextTokens() || llmOutputReserve != cur.llmOutputReserve()
+                || llmTimeoutSeconds != cur.llmTimeoutSeconds();
 
         github.reconfigure(githubToken, githubUser);
         gitlab.reconfigure(gitlabUrl, gitlabToken);
@@ -170,13 +177,15 @@ public class SettingsService {
             try {
                 syncService.sync(true);
             } catch (RuntimeException e) {
-                warnings.add("Synchronisation : " + message(e));
+                warnings.add("Synchronisation : " + extractMessage(e));
             }
+            warnings.addAll(syncService.getStatus().errors());
         }
 
         int analysesStarted = 0;
         if (Boolean.TRUE.equals(req.startAnalyses()) && (llmChanged || githubChanged || gitlabChanged)) {
-            boolean force = llmChanged;
+            // Analyse forcée de tous les dépôts uniquement si la configuration du modèle (URL, modèle ou JSON) change.
+            boolean force = llmUrlChanged || llmModelChanged || llmJsonModeChanged;
             for (Map<String, Object> repo : repos.findAll()) {
                 long id = ((Number) repo.get("id")).longValue();
                 boolean remote = !"LOCAL".equals(repo.get("source"));
@@ -188,14 +197,14 @@ public class SettingsService {
                         analysesStarted++;
                     }
                 } catch (RuntimeException e) {
-                    warnings.add("Analyse de " + repo.get("full_name") + " : " + message(e));
+                    warnings.add("Analyse de " + repo.get("full_name") + " : " + extractMessage(e));
                 }
             }
         }
-        return new UpdateResult(current(), analysesStarted, warnings);
+        return new UpdateResult(getSettings(), analysesStarted, warnings);
     }
 
-    private Map<String, String> envValues(String githubUser, String githubToken, String gitlabUrl, String gitlabToken,
+    private Map<String, String> buildEnvValues(String githubUser, String githubToken, String gitlabUrl, String gitlabToken,
             String llmBaseUrl, String llmApiKey, String llmModel, int llmContextTokens, int llmOutputReserve,
             boolean llmJsonMode, int llmTimeoutSeconds, String embeddingsModel) {
         Map<String, String> values = new LinkedHashMap<>();
@@ -219,14 +228,22 @@ public class SettingsService {
         if (Boolean.TRUE.equals(clear)) {
             return "";
         }
-        return given(newValue) ? newValue.trim() : current;
+        return hasText(newValue) ? newValue.trim() : current;
     }
 
-    private static boolean given(String s) {
+    /** Un nouveau secret ne doit contenir que des caractères imprimables ASCII sans espace ; aucun appel réseau avant. */
+    private static void checkSecret(String name, String value) {
+        if (value != null && !value.isBlank() && !value.trim().matches("[\\x21-\\x7E]+")) {
+            throw new IllegalArgumentException(name
+                    + " invalide : seuls les caractères imprimables sans espace (codes 33 à 126) sont autorisés.");
+        }
+    }
+
+    private static boolean hasText(String s) {
         return s != null && !s.isBlank();
     }
 
-    private static boolean blank(String s) {
+    private static boolean isBlank(String s) {
         return s == null || s.isBlank();
     }
 
@@ -240,15 +257,15 @@ public class SettingsService {
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (RuntimeException e) {
-            throw new IllegalArgumentException("Vérification du jeton GitHub impossible : " + message(e));
+            throw new IllegalArgumentException("Vérification du jeton GitHub impossible : " + extractMessage(e));
         }
     }
 
     private void checkGitlabToken(String url, String token) {
         try {
-            gitlab.loginOf(url, token);
+            gitlab.getLogin(url, token);
         } catch (RuntimeException e) {
-            throw new IllegalArgumentException("Vérification du jeton GitLab impossible : " + message(e));
+            throw new IllegalArgumentException("Vérification du jeton GitLab impossible : " + extractMessage(e));
         }
     }
 
@@ -268,11 +285,12 @@ public class SettingsService {
         }
     }
 
-    private static String message(RuntimeException e) {
+    private static String extractMessage(RuntimeException e) {
         return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
     }
 
-    private static String or(String value, String fallback) {
+    /** Valeur de repli si la propriété est absente ou vide. */
+    private static String getOrDefault(String value, String fallback) {
         return value == null || value.isBlank() ? fallback : value;
     }
 

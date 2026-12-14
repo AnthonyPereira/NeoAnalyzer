@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS repos(
   id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
   private INTEGER NOT NULL DEFAULT 0, default_branch TEXT, main_language TEXT, languages TEXT, -- JSON {"Java": octets}
   size_kb INTEGER, pushed_at TEXT, html_url TEXT, clone_url TEXT, description TEXT,
-  source TEXT NOT NULL DEFAULT 'GITHUB', -- GITHUB | LOCAL
+  source TEXT NOT NULL DEFAULT 'GITHUB', -- GITHUB | GITLAB | LOCAL
   local_path TEXT, branch TEXT);         -- pour source LOCAL
 CREATE TABLE IF NOT EXISTS analyses(
   id INTEGER PRIMARY KEY AUTOINCREMENT, repo_id INTEGER NOT NULL, commit_sha TEXT, branch TEXT,

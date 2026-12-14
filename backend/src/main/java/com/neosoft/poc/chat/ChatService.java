@@ -180,7 +180,9 @@ public class ChatService {
 
     private ChatResponse countRepos() {
         Integer total = jdbc.queryForObject("SELECT count(*) FROM repos", Integer.class);
-        Integer analyzed = jdbc.queryForObject("SELECT count(DISTINCT repo_id) FROM analyses WHERE status = 'DONE'", Integer.class);
+        Integer analyzed = jdbc.queryForObject(
+                "SELECT count(DISTINCT a.repo_id) FROM analyses a JOIN repos r ON r.id = a.repo_id "
+                        + "WHERE a.status = 'DONE'", Integer.class);
         return fact(total + " dépôt(s) connu(s), dont " + analyzed + " analysé(s).",
                 List.of(new ChatSource("FICHE", "Tableau de bord du patrimoine", null, null, null)));
     }
@@ -401,7 +403,8 @@ public class ChatService {
         String sql = "SELECT c.id, c.kind, c.label, c.file_path, c.start_line, c.end_line, c.content, c.analysis_id "
                 + "FROM chat_fts JOIN chat_chunks c ON c.id = chat_fts.chunk_id WHERE chat_fts MATCH ? "
                 + (analysisId != null ? "AND chat_fts.analysis_id = ? "
-                        : "AND chat_fts.analysis_id IN (SELECT MAX(id) FROM analyses WHERE status = 'DONE' GROUP BY repo_id) ")
+                        : "AND chat_fts.analysis_id IN (SELECT MAX(a.id) FROM analyses a "
+                                + "JOIN repos r ON r.id = a.repo_id WHERE a.status = 'DONE' GROUP BY a.repo_id) ")
                 + "ORDER BY bm25(chat_fts, 1.0, 3.0) LIMIT " + CANDIDATES;
         List<Candidate> cands;
         try {

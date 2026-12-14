@@ -16,3 +16,6 @@ graphify-out/cache/
 
 backend/src/main/resources/static/
 demo/*.db
+
+# Fichiers temporaires de réécriture du .env (contiennent des secrets)
+.env*.tmp

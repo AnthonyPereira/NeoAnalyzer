@@ -10,7 +10,6 @@ import com.neosoft.poc.github.GithubException;
 import com.neosoft.poc.github.GithubRepo;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -53,17 +52,17 @@ public class GitlabClient {
         config = build(url, token);
     }
 
-    public boolean tokenConfigured() {
+    public boolean isTokenConfigured() {
         return config.tokenConfigured();
     }
 
     /** URL GitLab courante, sans "/" final. */
-    public String url() {
+    public String getUrl() {
         return config.url();
     }
 
     /** Nom d'utilisateur associé à une URL et un jeton donnés, sans modifier la configuration courante. */
-    public String loginOf(String url, String token) {
+    public String getLogin(String url, String token) {
         String trimmed = url == null ? "" : url.trim().replaceAll("/+$", "");
         if (!trimmed.startsWith("https://")) {
             throw new GithubException(400, "L'URL GitLab doit commencer par https://.");
@@ -74,10 +73,14 @@ public class GitlabClient {
             b.defaultHeader("PRIVATE-TOKEN", token.trim());
         }
         Map<String, Object> body = get(b.build(), "/api/v4/user", MAP);
-        return body == null ? null : (String) body.get("username");
+        String username = body == null ? null : (String) body.get("username");
+        if (username == null || username.isBlank()) {
+            throw new GithubException(400, "Nom d'utilisateur GitLab indisponible : vérifiez le jeton fourni.");
+        }
+        return username;
     }
 
-    /** Projets possédés par le jeton (20 pages maximum). */
+    /** Projets possédés par le jeton (20 pages maximum), limités aux projets personnels (namespace de type user). */
     public List<GithubRepo> listRepos() {
         Config c = config;
         requireHttps(c.url());
@@ -89,6 +92,9 @@ public class GitlabClient {
                 break;
             }
             for (Map<String, Object> m : items) {
+                if (!isUserProject(m)) {
+                    continue;
+                }
                 Map<String, Object> stats = m.get("statistics") instanceof Map<?, ?> s
                         ? castMap(s)
                         : Map.of();
@@ -108,8 +114,13 @@ public class GitlabClient {
         return result;
     }
 
+    /** Seuls les projets dont le namespace est de type « user » (propriété personnelle) sont retenus. */
+    private static boolean isUserProject(Map<String, Object> project) {
+        return project.get("namespace") instanceof Map<?, ?> namespace && "user".equals(namespace.get("kind"));
+    }
+
     /** Répartition des langages en octets, à partir des pourcentages de l'API GitLab. */
-    public Map<String, Object> languages(String fullName, Integer sizeKb) {
+    public Map<String, Object> fetchLanguages(String fullName, Integer sizeKb) {
         Config c = config;
         requireHttps(c.url());
         String path = fullName.startsWith("gitlab:") ? fullName.substring("gitlab:".length()) : fullName;
@@ -142,13 +153,20 @@ public class GitlabClient {
 
     private <T> T get(RestClient client, String uri, ParameterizedTypeReference<T> type) {
         try {
-            return client.get().uri(uri).retrieve()
-                    .onStatus(HttpStatusCode::isError, (req, res) -> {
-                        throw toException(res.getStatusCode().value());
+            T body = client.get().uri(uri).retrieve()
+                    .onStatus(status -> !status.is2xxSuccessful(), (req, res) -> {
+                        throw createException(res.getStatusCode().value());
                     })
                     .body(type);
+            if (body == null) {
+                throw new GithubException(502, "Réponse GitLab invalide.");
+            }
+            return body;
         } catch (GithubException e) {
             throw e;
+        } catch (IllegalArgumentException e) {
+            // Ne jamais recopier le message : il peut contenir le jeton ou l'URL configurée.
+            throw new GithubException(400, "Requête GitLab invalide : configuration incorrecte.");
         } catch (RestClientException e) {
             throw new GithubException(502, "GitLab injoignable : vérifiez la connexion réseau.");
         }
@@ -156,19 +174,26 @@ public class GitlabClient {
 
     private <T> T get(RestClient client, URI uri, ParameterizedTypeReference<T> type) {
         try {
-            return client.get().uri(uri).retrieve()
-                    .onStatus(HttpStatusCode::isError, (req, res) -> {
-                        throw toException(res.getStatusCode().value());
+            T body = client.get().uri(uri).retrieve()
+                    .onStatus(status -> !status.is2xxSuccessful(), (req, res) -> {
+                        throw createException(res.getStatusCode().value());
                     })
                     .body(type);
+            if (body == null) {
+                throw new GithubException(502, "Réponse GitLab invalide.");
+            }
+            return body;
         } catch (GithubException e) {
             throw e;
+        } catch (IllegalArgumentException e) {
+            // Ne jamais recopier le message : il peut contenir le jeton ou l'URL configurée.
+            throw new GithubException(400, "Requête GitLab invalide : configuration incorrecte.");
         } catch (RestClientException e) {
             throw new GithubException(502, "GitLab injoignable : vérifiez la connexion réseau.");
         }
     }
 
-    static GithubException toException(int status) {
+    static GithubException createException(int status) {
         return switch (status) {
             case 401 -> new GithubException(401, "Jeton GitLab invalide ou expiré (401). Vérifiez GITLAB_TOKEN.");
             case 403 -> new GithubException(403, "Droits insuffisants du jeton GitLab (403).");

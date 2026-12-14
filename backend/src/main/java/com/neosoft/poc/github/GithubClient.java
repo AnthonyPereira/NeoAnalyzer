@@ -7,7 +7,6 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -63,7 +62,7 @@ public class GithubClient {
             return null;
         }
         Map<String, Object> body = get(c.client(), "/user", MAP);
-        return body == null ? null : (String) body.get("login");
+        return (String) body.get("login");
     }
 
     /** Login associé à un jeton donné, sans modifier la configuration courante. */
@@ -74,7 +73,11 @@ public class GithubClient {
                 .defaultHeader(HttpHeaders.USER_AGENT, "poc-code-intelligence")
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token.trim());
         Map<String, Object> body = get(b.build(), "/user", MAP);
-        return body == null ? null : (String) body.get("login");
+        String login = (String) body.get("login");
+        if (login == null || login.isBlank()) {
+            throw new GithubException(400, "Login GitHub indisponible : vérifiez le jeton fourni.");
+        }
+        return login;
     }
 
     public List<GithubRepo> listRepos() {
@@ -109,14 +112,21 @@ public class GithubClient {
 
     private <T> T get(RestClient client, String uri, ParameterizedTypeReference<T> type) {
         try {
-            return client.get().uri(uri).retrieve()
-                    .onStatus(HttpStatusCode::isError, (req, res) -> {
+            T body = client.get().uri(uri).retrieve()
+                    .onStatus(status -> !status.is2xxSuccessful(), (req, res) -> {
                         String remaining = res.getHeaders().getFirst("X-RateLimit-Remaining");
                         throw toException(res.getStatusCode().value(), remaining);
                     })
                     .body(type);
+            if (body == null) {
+                throw new GithubException(502, "Réponse GitHub invalide.");
+            }
+            return body;
         } catch (GithubException e) {
             throw e;
+        } catch (IllegalArgumentException e) {
+            // Ne jamais recopier le message : il peut contenir le jeton ou l'URL configurée.
+            throw new GithubException(400, "Requête GitHub invalide : configuration incorrecte.");
         } catch (RestClientException e) {
             throw new GithubException(502, "GitHub injoignable : vérifiez la connexion réseau.");
         }

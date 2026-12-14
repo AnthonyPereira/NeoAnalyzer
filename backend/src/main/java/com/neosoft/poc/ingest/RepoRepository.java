@@ -92,7 +92,12 @@ public class RepoRepository {
             return;
         }
         tx.executeWithoutResult(s -> {
-            jdbc.update("INSERT OR IGNORE INTO repos SELECT * FROM removed_repos WHERE full_name = ?", fullName);
+            jdbc.update("""
+                    INSERT OR IGNORE INTO repos(id, full_name, name, private, default_branch, main_language,
+                      languages, size_kb, pushed_at, html_url, clone_url, description, source, local_path, branch)
+                    SELECT id, full_name, name, private, default_branch, main_language,
+                      languages, size_kb, pushed_at, html_url, clone_url, description, source, local_path, branch
+                    FROM removed_repos WHERE full_name = ?""", fullName);
             jdbc.update("DELETE FROM removed_repos WHERE full_name = ?", fullName);
         });
     }
@@ -121,7 +126,14 @@ public class RepoRepository {
         }
         tx.executeWithoutResult(s -> {
             for (Long id : toArchive) {
-                jdbc.update("INSERT OR IGNORE INTO removed_repos SELECT * FROM repos WHERE id = ?", id);
+                jdbc.update("""
+                        INSERT OR IGNORE INTO removed_repos(id, full_name, name, private, default_branch,
+                          main_language, languages, size_kb, pushed_at, html_url, clone_url, description, source,
+                          local_path, branch)
+                        SELECT id, full_name, name, private, default_branch,
+                          main_language, languages, size_kb, pushed_at, html_url, clone_url, description, source,
+                          local_path, branch
+                        FROM repos WHERE id = ?""", id);
                 jdbc.update("DELETE FROM repos WHERE id = ?", id);
             }
         });

@@ -19,7 +19,7 @@ public class SettingsController {
     /** Paramètres courants ; les jetons et clés ne sont jamais renvoyés, seulement leur présence. */
     @GetMapping
     public SettingsService.Settings get() {
-        return service.current();
+        return service.getSettings();
     }
 
     @PutMapping

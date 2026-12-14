@@ -59,17 +59,16 @@ public class RepoController {
 
     @GetMapping("/repos")
     public List<Map<String, Object>> listRepos(@RequestParam(defaultValue = "false") boolean refresh) {
-        if (refresh || repos.countAll() == 0) {
-            syncService.sync(refresh);
-            if (refresh) {
-                RepoSyncService.Status status = syncService.status();
-                if (!status.errors().isEmpty() && repos.countAll() == 0) {
-                    RuntimeException failure = syncService.lastFailure();
-                    if (failure instanceof GithubException ge) {
-                        throw ge;
-                    }
-                    throw new GithubException(502, status.errors().get(0));
+        // La synchronisation est tentée à chaque requête (limitée en interne par l'intervalle minimal).
+        syncService.sync(refresh);
+        if (refresh) {
+            RepoSyncService.Status status = syncService.getStatus();
+            if (!status.errors().isEmpty() && repos.countAll() == 0) {
+                RuntimeException failure = syncService.getLastFailure();
+                if (failure instanceof GithubException ge) {
+                    throw ge;
                 }
+                throw new GithubException(502, status.errors().get(0));
             }
         }
         List<Map<String, Object>> out = new ArrayList<>();
@@ -81,8 +80,8 @@ public class RepoController {
 
     /** État de la dernière synchronisation des dépôts distants. */
     @GetMapping("/repos/sync-status")
-    public RepoSyncService.Status syncStatus() {
-        return syncService.status();
+    public RepoSyncService.Status getSyncStatus() {
+        return syncService.getStatus();
     }
 
     private Map<String, Object> toRepoJson(Map<String, Object> r) {

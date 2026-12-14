@@ -246,6 +246,18 @@ public class LlmClient {
 	/** POST avec 3 reprises (réseau, 5xx, 429). En cas d'échec final : ligne ERROR + LlmException. */
 	private JsonNode post(Config c, String path, Object body, String modelName, LlmCallContext ctx, String excerpt,
 			int estimatedTokens) {
+		try {
+			return postWithRetries(c, path, body, modelName, ctx, excerpt, estimatedTokens);
+		}
+		catch (IllegalArgumentException e) {
+			// Ne jamais recopier le message ni la cause : ils peuvent contenir la clé ou l'URL configurée.
+			fail(ctx, modelName, estimatedTokens, System.currentTimeMillis(), excerpt, "configuration invalide");
+			throw new LlmException("Appel au modèle impossible : configuration invalide");
+		}
+	}
+
+	private JsonNode postWithRetries(Config c, String path, Object body, String modelName, LlmCallContext ctx,
+			String excerpt, int estimatedTokens) {
 		String payload = mapper.writeValueAsString(body);
 		long start = System.currentTimeMillis();
 		String lastError = "erreur inconnue";

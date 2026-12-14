@@ -25,7 +25,8 @@ public class RepoSyncService {
     public record Status(String lastSyncAt, List<String> errors) {
     }
 
-    private static final long MIN_INTERVAL_SECONDS = 30;
+    private static final long MIN_INTERVAL_WITH_TOKEN_SECONDS = 30;
+    private static final long MIN_INTERVAL_WITHOUT_TOKEN_SECONDS = 600;
 
     private final GithubClient github;
     private final GitlabClient gitlab;
@@ -52,7 +53,7 @@ public class RepoSyncService {
     public synchronized void sync(boolean force) {
         Instant now = Instant.now();
         if (!force && lastAttempt != null
-                && Duration.between(lastAttempt, now).getSeconds() < MIN_INTERVAL_SECONDS) {
+                && Duration.between(lastAttempt, now).getSeconds() < minIntervalSeconds()) {
             return;
         }
         lastAttempt = now;
@@ -61,20 +62,22 @@ public class RepoSyncService {
         RuntimeException gitlabFailure = null;
         // GitHub est toujours synchronisé ; GitLab seulement si un jeton est configuré.
         try {
-            List<GithubRepo> list = github.listRepos();
+            List<GithubRepo> list = github.listRepos().stream()
+                    .filter(r -> isOwnedByAnthony(r.fullName()))
+                    .toList();
             upsertAll(list, "GITHUB");
             repos.archiveMissing("GITHUB", list.stream().map(GithubRepo::fullName).toList());
         } catch (RuntimeException e) {
-            errs.add("GitHub : " + message(e));
+            errs.add("GitHub : " + extractMessage(e));
             githubFailure = e;
         }
-        if (gitlab.tokenConfigured()) {
+        if (gitlab.isTokenConfigured()) {
             try {
                 List<GithubRepo> list = gitlab.listRepos();
                 upsertAll(list, "GITLAB");
                 repos.archiveMissing("GITLAB", list.stream().map(GithubRepo::fullName).toList());
             } catch (RuntimeException e) {
-                errs.add("GitLab : " + message(e));
+                errs.add("GitLab : " + extractMessage(e));
                 gitlabFailure = e;
             }
         } else {
@@ -86,12 +89,23 @@ public class RepoSyncService {
         this.lastFailure = githubFailure != null ? githubFailure : gitlabFailure;
     }
 
-    public Status status() {
+    /** Intervalle minimal entre deux synchronisations : 30 s avec jeton GitHub, 10 min sinon (60 req./h). */
+    long minIntervalSeconds() {
+        return github.tokenConfigured() ? MIN_INTERVAL_WITH_TOKEN_SECONDS : MIN_INTERVAL_WITHOUT_TOKEN_SECONDS;
+    }
+
+    /** Règle du projet : seuls les dépôts du compte AnthonyPereira sont conservés (sans casse). */
+    private static boolean isOwnedByAnthony(String fullName) {
+        return fullName != null
+                && fullName.regionMatches(true, 0, "AnthonyPereira/", 0, "AnthonyPereira/".length());
+    }
+
+    public Status getStatus() {
         return new Status(lastSyncAt, errors);
     }
 
     /** Dernière erreur d'une source, pour la renvoyer comme avant quand la base est vide. */
-    public RuntimeException lastFailure() {
+    public RuntimeException getLastFailure() {
         return lastFailure;
     }
 
@@ -105,7 +119,7 @@ public class RepoSyncService {
                 try {
                     Map<String, Object> langs = "GITHUB".equals(source)
                             ? github.languages(r.fullName())
-                            : gitlab.languages(r.fullName(), r.sizeKb());
+                            : gitlab.fetchLanguages(r.fullName(), r.sizeKb());
                     languages = mapper.writeValueAsString(langs);
                 } catch (RuntimeException e) {
                     languages = null; // en cas d'échec, on stocke null au lieu de l'ancienne valeur
@@ -115,7 +129,7 @@ public class RepoSyncService {
         }
     }
 
-    private static String message(RuntimeException e) {
+    private static String extractMessage(RuntimeException e) {
         return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
     }
 }
