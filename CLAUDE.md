@@ -1,8 +1,8 @@
-# CLAUDE.md — POC Neosoft : intelligence du code et du patrimoine IT
+# CLAUDE.md — NeoAnalyzer : intelligence du code et du patrimoine IT
 
 ## Projet
 
-POC qui se branche sur des dépôts GitHub pour :
+NeoAnalyzer se branche sur des dépôts GitHub pour :
 - **003** inventorier les dépôts (stacks, dépendances, domaine métier) ;
 - **001** expliquer l'architecture d'une application Java, générer ses diagrammes UML, signaler les problèmes de conception ;
 - **005** produire un pré-audit de sécurité priorisé ;
@@ -16,7 +16,7 @@ Langue : documentation, UI, messages et commentaires en **français**. Code (nom
 
 ## Stack (validée le 7 décembre 2026 — mettre à jour ici si elle change)
 
-- Backend : **Java 21+ (JDK 22 sur le poste) + Spring Boot 4.2**, build **Maven Wrapper** (`backend/mvnw`, pas de Maven installé). Un seul module, un package par fonctionnalité sous `com.neosoft.poc`.
+- Backend : **Java 21+ (JDK 22 sur le poste) + Spring Boot 4.2**, build **Maven Wrapper** (`backend/mvnw`, pas de Maven installé). Un seul module, un package par fonctionnalité sous `com.neosoft.neoanalyzer`.
 - Schémas des sorties IA : records Java + Jackson + Bean Validation (Jakarta).
 - Parsing Java : **JavaParser** (+ symbol solver pour les chaînes d'appels).
 - Stockage : SQLite (`sqlite-jdbc` + `JdbcTemplate`, FTS5 pour la recherche du chat) + clones locaux dans `workspace/` (ignoré par git), clonage via JGit.
@@ -30,9 +30,9 @@ Langue : documentation, UI, messages et commentaires en **français**. Code (nom
 
 - Backend : `cd backend && ./mvnw spring-boot:run` (port 8080) ; tests : `./mvnw test`.
 - Front : `cd frontend && npm install && npm start` (port 4200, proxy `/api` → 8080).
-- Démo (un seul serveur) : `cd frontend && npm ci && npx ng build`, puis `cd backend && ./mvnw spring-boot:run` → http://localhost:8080 (front lu dans `frontend/dist/frontend/browser/`). `POC_DEMO_MODE=true` dans `.env` active la bascule du chat sur `demo/chat-answers.json` après `POC_CHAT_TIMEOUT_SECONDS` (défaut 20) ; `POC_DEMO_RECORD=true` enregistre les réponses.
-- Préparer les analyses de démo : `mkdir -p data` (à la racine : SQLite ne crée pas le dossier), puis `cd backend && ./mvnw -q spring-boot:run -Dspring-boot.run.arguments=--poc.task=prepare-demo` (clones `ecommerce` et `bankflow` sur `poc-security-demo` sous `POC_GT_DIR`, défaut `../workspace/gt` ; port 8080 libre).
-- Banc d'évaluation (S1–S6) : même commande avec `--poc.task=bench` → `eval/results/bench-AAAA-MM-JJ.md`.
+- Démo (un seul serveur) : `cd frontend && npm ci && npx ng build`, puis `cd backend && ./mvnw spring-boot:run` → http://localhost:8080 (front lu dans `frontend/dist/frontend/browser/`). `NEOANALYZER_DEMO_MODE=true` dans `.env` active la bascule du chat sur `demo/chat-answers.json` après `NEOANALYZER_CHAT_TIMEOUT_SECONDS` (défaut 20) ; `NEOANALYZER_DEMO_RECORD=true` enregistre les réponses.
+- Préparer les analyses de démo : `mkdir -p data` (à la racine : SQLite ne crée pas le dossier), puis `cd backend && ./mvnw -q spring-boot:run -Dspring-boot.run.arguments=--neoanalyzer.task=prepare-demo` (clones `ecommerce` et `bankflow` sur `poc-security-demo` sous `NEOANALYZER_GT_DIR`, défaut `../workspace/gt` ; port 8080 libre).
+- Banc d'évaluation (S1–S6) : même commande avec `--neoanalyzer.task=bench` → `eval/results/bench-AAAA-MM-JJ.md`.
 - Tests sur dépôts réels (si `workspace/gt` existe) : `./mvnw test` ; régénérer `eval/results/` : `./mvnw test -Deval.write=true` ; OSV réel : `-Dosv.live=true`.
 
 ## Configuration
@@ -89,6 +89,6 @@ Seul le Java est analysé en profondeur. Les autres langages sont limités à l'
 
 - Une story à la fois, citée par son ID dans les commits (`E3-01: parse Java classes`), sur une branche `feature/*` issue de `develop`.
 - Respecter la Definition of Done (`BACKLOG.md` §9) : vérification sur un dépôt réel, schémas validés, sources affichées, aucun secret, tokens tracés, README à jour.
-- Garder le code simple : c'est un POC. Pas d'abstraction tant qu'il n'y a pas un deuxième cas d'usage réel.
+- Garder le code simple : c'est un prototype. Pas d'abstraction tant qu'il n'y a pas un deuxième cas d'usage réel.
 - Hors périmètre (ne pas implémenter sans demande) : Bitbucket, Jira/Confluence, DAST, multi-utilisateur, application automatique de correctifs.
 - Questions encore ouvertes sur Qwen (fenêtre de contexte, quotas, conservation du code) : voir `BACKLOG.md` §8. Ne pas présumer des réponses. Garder ces valeurs configurables.
