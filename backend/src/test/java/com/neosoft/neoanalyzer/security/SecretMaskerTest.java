@@ -178,4 +178,36 @@ class SecretMaskerTest {
 		assertThat(SecretMasker.maskInText("String password = \"abc def,ghi;jkl*mno\";", "A.java"))
 				.doesNotContain("def,ghi;jkl").contains("****");
 	}
+
+	@Test
+	void masksAssignmentInLineComment() {
+		assertThat(SecretMasker.maskInText("// password = S3cretPass99", "A.java"))
+				.isEqualTo("// password = S3c****s99");
+		assertThat(SecretMasker.maskInText("x = 1  # password = S3cretPass99", "a.py"))
+				.isEqualTo("x = 1  # password = S3c****s99");
+	}
+
+	@Test
+	void masksAssignmentInStringLiteral() {
+		assertThat(SecretMasker.maskInText("String cs = \"password=S3cretPass99\";", "A.java"))
+				.isEqualTo("String cs = \"password=S3c****s99\";");
+	}
+
+	@Test
+	void masksAssignmentInBlockComment() {
+		assertThat(SecretMasker.maskInText("/*\n * password = S3cretPass99\n */", "A.java"))
+				.isEqualTo("/*\n * password = S3c****s99\n */");
+		assertThat(SecretMasker.maskInText("/* pwd=S3cretPass99*/ int a;", "A.java"))
+				.isEqualTo("/* pwd=S3c****s99*/ int a;");
+	}
+
+	@Test
+	void leavesAssignmentsBetweenCommentsAndStringsUntouched() {
+		for (String code : new String[] {"this.password = password;", "String password = request.getPassword();",
+				"String u = \"http://host\"; this.password = password;", "/* a */ this.password = password;",
+				"// note\nString password = request.getPassword();", "char q = '\"'; this.password = password;"}) {
+			assertThat(SecretMasker.maskInText(code, "A.java")).isEqualTo(code);
+			assertThat(SecretMasker.maskBroadly(code, "A.java")).isEqualTo(code);
+		}
+	}
 }

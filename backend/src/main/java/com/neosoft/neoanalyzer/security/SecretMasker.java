@@ -1,12 +1,14 @@
 package com.neosoft.neoanalyzer.security;
 
+import java.util.BitSet;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Masquage des secrets (UI, logs, rapports, prompts de debug) et liste unique des motifs de secrets.
- * Sur du code source, seuls les littéraux de chaîne et les formats reconnaissables sont masqués ;
+ * Sur du code source, seuls les littéraux de chaîne, les affectations écrites dans un commentaire ou dans une
+ * chaîne et les formats reconnaissables sont masqués ;
  * ailleurs (configuration, texte libre), la valeur affectée à une clé sensible est masquée.
  */
 public final class SecretMasker {
@@ -50,6 +52,8 @@ public final class SecretMasker {
 
 	private static final Pattern CODE_FILE = Pattern.compile(
 			".*\\.(java|kt|scala|groovy|ts|tsx|js|jsx|mjs|cjs|py|cs|go|rs|php|rb|swift|c|h|cpp|hpp|sql)");
+	/** Langages où # ouvre un commentaire (et où // n'en ouvre pas, sauf en PHP). */
+	private static final Pattern HASH_COMMENT_FILE = Pattern.compile(".*\\.(py|rb|php)");
 	private static final Pattern LINE_CONFIG_FILE = Pattern
 			.compile("(.*\\.(properties|env|yml|yaml|conf|cfg|ini))|((.*/)?\\.env(\\..*)?)");
 	private static final Pattern LINE_PREFIX = Pattern.compile("\\s*(?:-\\s+|export\\s+)?[\"']?");
@@ -183,17 +187,24 @@ public final class SecretMasker {
 
 	private static String maskKeyValues(String text, String path, Pattern keyValue) {
 		boolean code = isCodeFile(path);
+		BitSet inText = code ? commentAndStringContent(text, path) : null;
 		Matcher m = keyValue.matcher(text);
 		StringBuilder sb = new StringBuilder();
 		int last = 0;
 		int from = 0;
 		while (from <= text.length() && m.find(from)) {
 			from = m.end();
-			if (code && m.group(3) == null) {
+			int start = m.end();
+			boolean unquotedInCode = code && m.group(3) == null;
+			// hors commentaire et chaîne, une valeur sans guillemet est une expression de code
+			if (unquotedInCode && !inText.get(start)) {
 				continue;
 			}
-			int start = m.end();
 			int end = findValueEnd(text, m, path);
+			if (unquotedInCode) {
+				// ne pas déborder sur la fin du commentaire ou de la chaîne
+				end = Math.min(end, inText.nextClearBit(start));
+			}
 			String value = text.substring(start, end);
 			if (value.isEmpty() || isMasked(value) || STRUCTURE_ONLY.matcher(value).matches()
 					|| (code && isExpression(value))) {
@@ -204,6 +215,51 @@ public final class SecretMasker {
 			from = end;
 		}
 		return sb.append(text, last, text.length()).toString();
+	}
+
+	/** Positions situées à l'intérieur d'un commentaire ou d'un littéral de chaîne (délimiteurs exclus). */
+	private static BitSet commentAndStringContent(String text, String path) {
+		String lowerPath = path.toLowerCase(Locale.ROOT);
+		boolean hashComments = HASH_COMMENT_FILE.matcher(lowerPath).matches();
+		boolean slashComments = !hashComments || lowerPath.endsWith(".php");
+		BitSet content = new BitSet(text.length());
+		int i = 0;
+		while (i < text.length()) {
+			char c = text.charAt(i);
+			int start;
+			int end;
+			int next;
+			if ((slashComments && text.startsWith("//", i)) || (hashComments && c == '#')) {
+				start = i + (c == '#' ? 1 : 2);
+				end = text.indexOf('\n', start);
+				end = end < 0 ? text.length() : end;
+				next = end;
+			} else if (slashComments && text.startsWith("/*", i)) {
+				start = i + 2;
+				end = text.indexOf("*/", start);
+				end = end < 0 ? text.length() : end;
+				next = end + 2;
+			} else if (c == '"' || c == '\'' || c == '`') {
+				String triple = String.valueOf(c).repeat(3);
+				String closing = text.startsWith(triple, i) ? triple : String.valueOf(c);
+				start = i + closing.length();
+				end = start;
+				// seuls les littéraux ` et triples s'étendent sur plusieurs lignes
+				boolean multiline = c == '`' || closing.length() == 3;
+				while (end < text.length() && !text.startsWith(closing, end)
+						&& (multiline || text.charAt(end) != '\n')) {
+					end += text.charAt(end) == '\\' ? 2 : 1;
+				}
+				end = Math.min(end, text.length());
+				next = text.startsWith(closing, end) ? end + closing.length() : end;
+			} else {
+				i++;
+				continue;
+			}
+			content.set(start, Math.max(start, end));
+			i = next;
+		}
+		return content;
 	}
 
 	private static String replace(Pattern pattern, String text, int group) {
