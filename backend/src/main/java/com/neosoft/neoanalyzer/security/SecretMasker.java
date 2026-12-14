@@ -187,7 +187,7 @@ public final class SecretMasker {
 
 	private static String maskKeyValues(String text, String path, Pattern keyValue) {
 		boolean code = isCodeFile(path);
-		BitSet inText = code ? commentAndStringContent(text, path) : null;
+		BitSet inText = code ? findCommentAndStringContent(text, path) : null;
 		Matcher m = keyValue.matcher(text);
 		StringBuilder sb = new StringBuilder();
 		int last = 0;
@@ -218,10 +218,11 @@ public final class SecretMasker {
 	}
 
 	/** Positions situées à l'intérieur d'un commentaire ou d'un littéral de chaîne (délimiteurs exclus). */
-	private static BitSet commentAndStringContent(String text, String path) {
+	private static BitSet findCommentAndStringContent(String text, String path) {
 		String lowerPath = path.toLowerCase(Locale.ROOT);
 		boolean hashComments = HASH_COMMENT_FILE.matcher(lowerPath).matches();
 		boolean slashComments = !hashComments || lowerPath.endsWith(".php");
+		boolean dashComments = lowerPath.endsWith(".sql");
 		BitSet content = new BitSet(text.length());
 		int i = 0;
 		while (i < text.length()) {
@@ -231,6 +232,11 @@ public final class SecretMasker {
 			int next;
 			if ((slashComments && text.startsWith("//", i)) || (hashComments && c == '#')) {
 				start = i + (c == '#' ? 1 : 2);
+				end = text.indexOf('\n', start);
+				end = end < 0 ? text.length() : end;
+				next = end;
+			} else if (dashComments && text.startsWith("--", i)) {
+				start = i + 2;
 				end = text.indexOf('\n', start);
 				end = end < 0 ? text.length() : end;
 				next = end;

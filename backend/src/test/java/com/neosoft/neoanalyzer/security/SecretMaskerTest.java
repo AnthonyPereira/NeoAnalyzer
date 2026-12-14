@@ -210,4 +210,9 @@ class SecretMaskerTest {
 			assertThat(SecretMasker.maskBroadly(code, "A.java")).isEqualTo(code);
 		}
 	}
+
+	@Test
+	void masksSecretInSqlComment() {
+		assertThat(SecretMasker.maskInText("-- password=hunter2secret", "db/init.sql")).doesNotContain("hunter2secret");
+	}
 }

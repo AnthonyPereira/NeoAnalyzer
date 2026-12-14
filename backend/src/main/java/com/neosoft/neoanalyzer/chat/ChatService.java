@@ -168,7 +168,7 @@ public class ChatService {
 
     /** Vrai si le reste de phrase derrière « combien de dépôts » n'apporte aucun critère de filtrage. */
     static boolean reposRemainderIsNeutral(String rest) {
-        for (String w : rest.split("[^a-z0-9]+")) {
+        for (String w : rest.split("[^a-z0-9#+]+")) {
             if (!w.isEmpty() && !REPO_FILLER.contains(w)) {
                 return false;
             }
@@ -180,7 +180,7 @@ public class ChatService {
      *  null si le reste de phrase ne se réduit pas à un seul terme de technologie. */
     private ChatResponse countReposUsingTech(String rest) {
         List<String> words = new ArrayList<>();
-        for (String w : rest.split("[^a-z0-9]+")) {
+        for (String w : rest.split("[^a-z0-9#+]+")) {
             if (!w.isEmpty() && !REPO_FILLER.contains(w) && !LINK_WORDS.contains(w)) {
                 words.add(w);
             }
@@ -231,15 +231,9 @@ public class ChatService {
         List<Object[]> rows = jdbc.query(sql, (rs, i) -> new Object[] {rs.getString(1), rs.getLong(2), rs.getString(3),
                 rs.getString(4), rs.getString(5), rs.getString(6)});
         String what = sev == null ? "une dépendance vulnérable" : "une dépendance vulnérable de sévérité " + sev;
+        ChatResponse status = summarizeOsvStatuses(what);
         if (rows.isEmpty()) {
-            if (analysisId == null) {
-                return summarizeOsvStatuses(what);
-            }
-            if (!isOsvChecked(analysisId)) {
-                return fact("Dépendances vulnérables : non vérifié — la vérification OSV.dev n'a pas abouti pour cette analyse.",
-                        List.of());
-            }
-            return fact("Aucune application analysée n'a " + what + ".", List.of());
+            return status;
         }
         Map<String, List<Object[]>> byRepo = new LinkedHashMap<>();
         rows.forEach(r -> byRepo.computeIfAbsent((String) r[0], k -> new ArrayList<>()).add(r));
@@ -251,24 +245,14 @@ public class ChatService {
                     .append(list.get(0)[4]).append(')');
             src.add(new ChatSource("FICHE", repo, (Long) list.get(0)[1], null, null));
         });
+        // la liste n'est pas présentée comme complète si des analyses restent non vérifiées
+        if (status.answer().startsWith("Dépendances vulnérables :")) {
+            sb.append("\n").append(status.answer());
+        }
         return fact(sb.toString(), src);
     }
 
-    /** Vrai si la table ai_results contient une entrée OSV_STATUS marquée checked (sinon : non vérifié). */
-    private boolean isOsvChecked(long analysisId) {
-        List<String> rows = jdbc.query("SELECT json FROM ai_results WHERE analysis_id = ? AND kind = 'OSV_STATUS' AND item_key = ''",
-                (rs, i) -> rs.getString(1), analysisId);
-        if (rows.isEmpty()) {
-            return false;
-        }
-        try {
-            return mapper.readTree(rows.get(0)).path("checked").asBoolean(false);
-        } catch (RuntimeException e) {
-            return false;
-        }
-    }
-
-    /** Question globale (analysisId null) : statut OSV agrégé des dernières analyses terminées,
+    /** Statut OSV agrégé des dernières analyses terminées (la question porte sur toutes les applications),
      *  distinguant vérifié / non vérifié / partiellement vérifié (aucun « oui » sans vérification). */
     private ChatResponse summarizeOsvStatuses(String what) {
         List<Object[]> rows = jdbc.query("SELECT r.name, l.analysis_id, a.json FROM " + LATEST_DONE
@@ -302,8 +286,10 @@ public class ChatService {
             return fact("Aucune application analysée n'a " + what + " (vérification OSV.dev aboutie pour "
                     + verified + " analyse(s)).", List.of());
         }
-        StringBuilder sb = new StringBuilder("Dépendances vulnérables : vérification OSV.dev partiellement aboutie ("
-                + verified + "/" + rows.size() + " analyse(s) vérifiée(s)).");
+        StringBuilder sb = new StringBuilder(verified == 0 && partial.isEmpty()
+                ? "Dépendances vulnérables : non vérifié — la vérification OSV.dev n'a abouti pour aucune analyse."
+                : "Dépendances vulnérables : vérification OSV.dev partiellement aboutie (" + verified + "/" + rows.size()
+                        + " analyse(s) vérifiée(s)).");
         if (!partial.isEmpty()) {
             sb.append(" Dépendances non vérifiées (versions en plage) pour : ").append(String.join(", ", partial)).append('.');
         }

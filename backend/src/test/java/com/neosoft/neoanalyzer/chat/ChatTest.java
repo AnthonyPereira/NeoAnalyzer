@@ -268,13 +268,15 @@ class ChatTest {
 
     @Test
     void vulnerableAppsSayNotVerifiedWhenOsvDidNotRun() {
-        long an = newAnalysis("osv" + System.nanoTime());
+        String name = "osv" + System.nanoTime();
+        long an = newAnalysis(name);
         ChatResponse r = chat.ask("Quelles applications ont une dépendance vulnérable ?", an);
         assertTrue(r.answer().contains("non vérifié"), r.answer());
 
         jdbc.update("INSERT INTO ai_results(analysis_id, kind, item_key, json, created_at) VALUES (?, 'OSV_STATUS', '', '{\"checked\":true}', 'now')", an);
         r = chat.ask("Quelles applications ont une dépendance vulnérable ?", an);
-        assertTrue(r.answer().contains("Aucune application analysée"), r.answer());
+        // cette analyse n'est plus citée comme non vérifiée ; les autres peuvent encore l'être
+        assertFalse(r.answer().contains(name), r.answer());
     }
 
     @Test
