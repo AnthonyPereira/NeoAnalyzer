@@ -49,7 +49,7 @@ import { Settings, SettingsSave } from '../core/models';
           <p class="muted">Si l'URL du modèle change, ressaisir la clé API.</p>
           <label>Modèle <input type="text" name="llmModel" [(ngModel)]="form.llmModel" required /></label>
           <label>Tokens de contexte <input type="number" name="llmContextTokens" [(ngModel)]="form.llmContextTokens" min="1" required /></label>
-          <label>Réserve de sortie (tokens) <input type="number" name="llmOutputReserve" [(ngModel)]="form.llmOutputReserve" min="1" required /></label>
+          <label>Réserve de sortie (tokens) <input type="number" name="llmOutputReserve" [(ngModel)]="form.llmOutputReserve" min="0" required /></label>
           <label class="check"><input type="checkbox" name="llmJsonMode" [(ngModel)]="form.llmJsonMode" /> Mode JSON</label>
           <label>Timeout (secondes) <input type="number" name="llmTimeoutSeconds" [(ngModel)]="form.llmTimeoutSeconds" min="1" required /></label>
           <label>Modèle d'embeddings <input type="text" name="embeddingsModel" [(ngModel)]="form.embeddingsModel" /></label>
@@ -106,7 +106,7 @@ export class SettingsPage {
   };
 
   constructor() {
-    this.api.settings().subscribe({ next: (s) => this.apply(s), error: () => undefined });
+    this.api.getSettings().subscribe({ next: (s) => this.apply(s), error: () => undefined });
   }
 
   private apply(s: Settings) {
@@ -122,6 +122,7 @@ export class SettingsPage {
 
   save() {
     if (this.saving()) return;
+    this.saved.set(null);
     this.saving.set(true);
     const body: SettingsSave = {
       ...this.form,
@@ -134,6 +135,7 @@ export class SettingsPage {
         this.saving.set(false);
         this.saved.set({ analysesStarted: r.analysesStarted, warnings: r.warnings });
         // Les secrets ne sont jamais conservés côté client : on vide les champs.
+        this.githubToken = this.gitlabToken = this.llmApiKey = '';
         this.githubTokenClear = this.gitlabTokenClear = this.llmApiKeyClear = false;
         this.apply(r.settings);
       },

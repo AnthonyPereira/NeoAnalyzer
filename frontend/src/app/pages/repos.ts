@@ -82,34 +82,36 @@ export class ReposPage {
   private watched = new Map<number, number>(); // analysisId -> repoId
   private timer: ReturnType<typeof setInterval> | null = null;
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
-  private onFocus = () => this.load(false);
+  private handleFocus = () => this.load(false, true);
 
   constructor() {
     this.load(false);
     const destroyRef = inject(DestroyRef);
     // Rafraîchissement silencieux : toutes les 60 s et au retour de focus de la fenêtre.
-    this.refreshTimer = setInterval(() => this.load(false), 60_000);
-    window.addEventListener('focus', this.onFocus);
+    this.refreshTimer = setInterval(() => this.load(false, true), 60_000);
+    window.addEventListener('focus', this.handleFocus);
     destroyRef.onDestroy(() => {
       this.timer && clearInterval(this.timer);
       this.refreshTimer && clearInterval(this.refreshTimer);
-      window.removeEventListener('focus', this.onFocus);
+      window.removeEventListener('focus', this.handleFocus);
     });
   }
 
-  load(refresh: boolean) {
-    this.loading.set(true);
+  load(refresh: boolean, quiet = false) {
+    // Un rafraîchissement silencieux ne démarre pas si un chargement est déjà en cours.
+    if (quiet && this.loading()) return;
+    if (!quiet) this.loading.set(true);
     // Appels périodiques silencieux : pas de bannière d'erreur globale.
-    this.api.repos(refresh, !refresh).subscribe({
+    this.api.repos(refresh, quiet).subscribe({
       next: (r) => {
         this.repos.set(r);
-        this.loading.set(false);
+        if (!quiet) this.loading.set(false);
         const known = new Set(r.map((x) => x.id));
         this.selected.update((s) => { const n = new Set([...s].filter((id) => known.has(id))); return n.size === s.size ? s : n; });
         r.forEach((x) => x.latestAnalysis && ['PENDING', 'RUNNING'].includes(x.latestAnalysis.status) && this.watch(x.latestAnalysis.id, x.id));
-        this.api.syncStatus().subscribe({ next: (s) => this.sync.set(s), error: () => undefined });
+        this.api.getSyncStatus().subscribe({ next: (s) => this.sync.set(s), error: () => undefined });
       },
-      error: () => this.loading.set(false),
+      error: () => { if (!quiet) this.loading.set(false); },
     });
   }
 
