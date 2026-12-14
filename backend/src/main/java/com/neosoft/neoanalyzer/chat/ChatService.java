@@ -41,7 +41,7 @@ public class ChatService {
 
     private static final Pattern VULN = Pattern.compile(
             "^quel(?:le)?s?\\s+(?:applis?|applications?|projets?|depots?)\\b.*\\b(?:dependance|librairie|bibliotheque|composant)s?\\b.*\\bvulnerables?\\b.*");
-    private static final Pattern COUNT_REPOS = Pattern.compile("\\bcombien\\s+(?:de\\s+)?(?:depots?|projets?|applications?|applis?|repos?)\\b");
+    private static final Pattern COUNT_REPOS = Pattern.compile("^combien\\s+(?:de\\s+)?(?:depots?|projets?|applications?|applis?|repos?)\\b(.*)$");
     private static final Pattern COUNT_USING = Pattern.compile(
             "^combien\\s+(?:de\\s+)?(?:projets?|applications?|applis?|depots?|repos?)\\s+(?:utilisent|utilise|contiennent|embarquent)\\s+(.+?)\\s*\\??$");
     private static final Pattern MANAGES = Pattern.compile(
@@ -56,6 +56,11 @@ public class ChatService {
     private static final Set<String> ENDPOINT_FILLER = Set.of("expose", "exposes", "exposent", "exposee", "exposees", "disponible",
             "disponibles", "existent", "existant", "existants", "par", "de", "dans", "l", "la", "le", "les", "du", "api", "application",
             "appli", "projet", "depot", "ce", "cette", "cet", "rest", "http", "sont", "et", "a", "d", "au", "ci", "dessus");
+
+    /** Reste de phrase neutre derrière « combien de dépôts… » : tout autre mot (ex. « java », « gèrent ») renvoie vers la recherche. */
+    private static final Set<String> REPO_FILLER = Set.of("y", "a", "t", "il", "sont", "connus", "connu", "connait", "analyses",
+            "analyse", "analysee", "au", "total", "dans", "la", "base", "actuellement", "ici", "present", "presents", "enregistres",
+            "referencies", "existant", "existants", "tu", "ce", "moment", "aujourd");
 
     private static final Set<String> STOPWORDS = Set.of("les", "des", "une", "est", "que", "qui", "quoi", "quel", "quels", "quelle",
             "quelles", "dans", "pour", "par", "sur", "avec", "sans", "sont", "etre", "avoir", "fait", "comment", "ou", "ont", "aux",
@@ -124,12 +129,12 @@ public class ChatService {
         String q = ChatText.normalize(question).trim();
         Matcher m;
         if (VULN.matcher(q).matches()) {
-            return vulnerableApps(q);
+            return vulnerableApps(q, analysisId);
         }
         if ((m = COUNT_USING.matcher(q)).matches()) {
             return reposUsing(cleanTech(m.group(1)), true);
         }
-        if (COUNT_REPOS.matcher(q).find()) {
+        if ((m = COUNT_REPOS.matcher(q)).matches() && reposRemainderIsNeutral(m.group(1))) {
             return countRepos();
         }
         if ((m = MANAGES.matcher(q)).matches()) {
@@ -150,6 +155,16 @@ public class ChatService {
             }
         }
         return null;
+    }
+
+    /** Vrai si le reste de phrase derrière « combien de dépôts » n'apporte aucun critère de filtrage. */
+    static boolean reposRemainderIsNeutral(String rest) {
+        for (String w : rest.split("[^a-z0-9]+")) {
+            if (!w.isEmpty() && !REPO_FILLER.contains(w)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static String cleanTech(String x) {
@@ -187,7 +202,7 @@ public class ChatService {
                 List.of(new ChatSource("FICHE", "Tableau de bord du patrimoine", null, null, null)));
     }
 
-    private ChatResponse vulnerableApps(String q) {
+    private ChatResponse vulnerableApps(String q, Long analysisId) {
         String sev = q.contains("critique") ? "CRITICAL" : (q.contains("haute") || q.contains("elevee")) ? "HIGH" : null;
         String sql = "SELECT r.name, l.analysis_id, v.name, v.version, v.vuln_id, v.severity FROM vulnerabilities v JOIN "
                 + LATEST_DONE + " l ON l.analysis_id = v.analysis_id JOIN repos r ON r.id = l.repo_id"
@@ -196,6 +211,10 @@ public class ChatService {
                 rs.getString(4), rs.getString(5), rs.getString(6)});
         String what = sev == null ? "une dépendance vulnérable" : "une dépendance vulnérable de sévérité " + sev;
         if (rows.isEmpty()) {
+            if (!osvChecked(analysisId)) {
+                return fact("Dépendances vulnérables : non vérifié — la vérification OSV.dev n'a pas abouti pour cette analyse.",
+                        List.of());
+            }
             return fact("Aucune application analysée n'a " + what + ".", List.of());
         }
         Map<String, List<Object[]>> byRepo = new LinkedHashMap<>();
@@ -209,6 +228,30 @@ public class ChatService {
             src.add(new ChatSource("FICHE", repo, (Long) list.get(0)[1], null, null));
         });
         return fact(sb.toString(), src);
+    }
+
+    /** Vrai si la table ai_results contient une entrée OSV_STATUS marquée checked (sinon : non vérifié). */
+    private boolean osvChecked(Long analysisId) {
+        if (analysisId == null) {
+            return true;
+        }
+        List<String> rows = jdbc.query("SELECT json FROM ai_results WHERE analysis_id = ? AND kind = 'OSV_STATUS' AND item_key = ''",
+                (rs, i) -> rs.getString(1), analysisId);
+        if (rows.isEmpty()) {
+            return false;
+        }
+        try {
+            return mapper.readTree(rows.get(0)).path("checked").asBoolean(false);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Statut de l'étape « Scan sécurité » pour une analyse, ou null si l'étape n'existe pas. */
+    private String securityStepStatus(long analysisId) {
+        List<String> l = jdbc.query("SELECT status FROM analysis_steps WHERE analysis_id = ? AND step = ?",
+                (rs, i) -> rs.getString(1), analysisId, "Scan sécurité");
+        return l.isEmpty() ? null : l.get(0);
     }
 
     private ChatResponse whoManages(String subject) {
@@ -327,22 +370,30 @@ public class ChatService {
     }
 
     private ChatResponse findings(long analysisId, boolean criticalOnly) {
+        String filter = criticalOnly ? " AND severity = 'CRITICAL'" : "";
+        Integer total = jdbc.queryForObject("SELECT count(*) FROM findings WHERE analysis_id = ? AND category = 'SECURITY'" + filter,
+                Integer.class, analysisId);
+        if (total == null || total == 0) {
+            String step = securityStepStatus(analysisId);
+            if (!"DONE".equals(step)) {
+                return fact("Failles : non vérifié — l'étape « Scan sécurité » n'a pas abouti pour cette analyse.", List.of());
+            }
+            return fact("Aucune faille " + (criticalOnly ? "critique " : "") + "détectée dans cette analyse.", List.of());
+        }
         List<Object[]> rows = jdbc.query("SELECT title, rule, severity, file_path, start_line FROM findings WHERE analysis_id = ? "
-                + "AND category = 'SECURITY'" + (criticalOnly ? " AND severity = 'CRITICAL'" : "")
+                + "AND category = 'SECURITY'" + filter
                 + " ORDER BY CASE severity WHEN 'CRITICAL' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 ELSE 3 END, id LIMIT 30",
                 (rs, i) -> new Object[] {rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getObject(5)}, analysisId);
         String what = criticalOnly ? "Failles critiques" : "Failles de sécurité";
-        if (rows.isEmpty()) {
-            return fact("Aucune faille " + (criticalOnly ? "critique " : "") + "détectée dans cette analyse.", List.of());
-        }
-        StringBuilder sb = new StringBuilder(what + " (" + rows.size() + ") :");
+        StringBuilder sb = new StringBuilder(what + " (" + total + (rows.size() < total ? ", " + rows.size() + " affichées sur " + total : "") + ") :");
         List<ChatSource> src = new ArrayList<>();
         for (Object[] r : rows) {
             sb.append("\n- [").append(r[2]).append("] ").append(r[0]);
             if (r[3] != null) {
                 sb.append(" (").append(r[3]).append(r[4] == null ? "" : ":" + r[4]).append(')');
             }
-            src.add(new ChatSource("FINDING", (String) r[0], analysisId, (String) r[3], r[4] == null ? null : ((Number) r[4]).intValue()));
+            src.add(new ChatSource("FINDING", (String) r[0], analysisId, (String) r[3], r[4] == null ? null : ((Number) r[4]).intValue(),
+                    "SECURITY", null));
         }
         return fact(sb.toString(), src);
     }
@@ -472,7 +523,7 @@ public class ChatService {
             return notFound();
         }
         if (!llm.isConfigured()) {
-            List<ChatSource> src = found.stream().limit(5).map(Candidate::source).toList();
+            List<ChatSource> src = found.stream().limit(5).map(c -> toSource(c, null)).toList();
             return fact(NO_LLM_TEXT, src);
         }
         String system = """
@@ -505,18 +556,34 @@ public class ChatService {
                     new LlmCallContext(analysisId, "chat"));
         } catch (com.neosoft.neoanalyzer.llm.LlmException e) {
             return new ChatResponse("Le modèle n'a pas pu répondre : " + SecretMasker.maskInText(String.valueOf(e.getMessage())),
-                    "NOT_FOUND", sent.stream().map(Candidate::source).toList(), 0);
+                    "NOT_FOUND", sent.stream().map(c -> toSource(c, null)).toList(), 0);
         }
         List<ChatSource> used = new ArrayList<>();
         Set<Integer> seen = new LinkedHashSet<>();
         for (Integer i : a.usedSources()) {
             if (i != null && i >= 1 && i <= sent.size() && seen.add(i)) {
-                used.add(sent.get(i - 1).source());
+                used.add(toSource(sent.get(i - 1), i));
             }
         }
         if (used.isEmpty() || "NOT_FOUND".equals(a.kind())) {
             return notFound();
         }
-        return new ChatResponse(a.answer(), a.kind(), used, 0);
+        // Toute réponse rédigée par le modèle est présentée comme une déduction de l'IA, même si un extrait la soutient.
+        return new ChatResponse(a.answer(), "DEDUCTION", used, 0);
+    }
+
+    /** ChatSource d'un candidat avec la catégorie de constat résolue (QUALITY/SECURITY) pour un FINDING. */
+    private ChatSource toSource(Candidate c, Integer excerptNumber) {
+        return new ChatSource(c.kind(), c.label(), c.analysisId(), c.filePath(), c.start(), resolveFindingCategory(c), excerptNumber);
+    }
+
+    /** Catégorie du constat correspondant à un chunk FINDING (QUALITY ou SECURITY), null sinon. */
+    private String resolveFindingCategory(Candidate c) {
+        if (!"FINDING".equals(c.kind())) {
+            return null;
+        }
+        List<String> cat = jdbc.query("SELECT category FROM findings WHERE analysis_id = ? AND file_path IS ? AND start_line IS ? LIMIT 1",
+                (rs, i) -> rs.getString(1), c.analysisId(), c.filePath(), c.start());
+        return cat.isEmpty() ? null : cat.get(0);
     }
 }

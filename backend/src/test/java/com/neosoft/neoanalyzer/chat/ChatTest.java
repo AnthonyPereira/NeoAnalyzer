@@ -155,9 +155,10 @@ class ChatTest {
         when(llm.isConfigured()).thenReturn(true);
         when(llm.chatJson(any(), any(), any())).thenReturn(new ChatAnswer("Dans invoiceTotal [1] [99] password=Abcdef123456", "FACT", List.of(1, 99, 0)));
         ChatResponse r = chat.ask("Où est calculé invoiceTotal ?", an);
-        assertEquals("FACT", r.kind());
+        assertEquals("DEDUCTION", r.kind());
         assertEquals(1, r.sources().size());
         assertEquals("x/Billing.java", r.sources().get(0).filePath());
+        assertEquals(1, r.sources().get(0).excerptNumber());
         assertFalse(r.answer().contains("Abcdef123456"));
 
         when(llm.chatJson(any(), any(), any())).thenReturn(new ChatAnswer("Peut-être.", "DEDUCTION", List.of(42)));
@@ -243,6 +244,55 @@ class ChatTest {
                 .andExpect(jsonPath("$[0]").value("Où est géré(e) Order ?"))
                 .andExpect(jsonPath("$[4]").value("Où est calculé computeTotal ?"))
                 .andExpect(jsonPath("$.length()").value(5));
+    }
+
+    @Test
+    void findingsSayNotVerifiedWhenSecurityScanDidNotRun() {
+        long an = newAnalysis("scan" + System.nanoTime());
+        ChatResponse r = chat.ask("Quelles failles ont été détectées ?", an);
+        assertTrue(r.answer().contains("non vérifié"), r.answer());
+
+        jdbc.update("INSERT INTO analysis_steps(analysis_id, step, step_order, status) VALUES (?, 'Scan sécurité', 300, 'DONE')", an);
+        r = chat.ask("Quelles failles ont été détectées ?", an);
+        assertTrue(r.answer().contains("Aucune faille"), r.answer());
+
+        // count(*) séparé : 32 constats, 30 affichés
+        for (int i = 1; i <= 32; i++) {
+            jdbc.update("INSERT INTO findings(analysis_id, category, rule, title, severity, file_path, start_line, created_at) "
+                            + "VALUES (?, 'SECURITY', 'R" + i + "', 'Constat " + i + "', 'LOW', 'a/R.java', ?, 'now')", an, i);
+        }
+        r = chat.ask("Quelles failles ont été détectées ?", an);
+        assertTrue(r.answer().contains("30 affichées sur 32"), r.answer());
+        assertEquals(30, r.sources().size());
+    }
+
+    @Test
+    void vulnerableAppsSayNotVerifiedWhenOsvDidNotRun() {
+        long an = newAnalysis("osv" + System.nanoTime());
+        ChatResponse r = chat.ask("Quelles applications ont une dépendance vulnérable ?", an);
+        assertTrue(r.answer().contains("non vérifié"), r.answer());
+
+        jdbc.update("INSERT INTO ai_results(analysis_id, kind, item_key, json, created_at) VALUES (?, 'OSV_STATUS', '', '{\"checked\":true}', 'now')", an);
+        r = chat.ask("Quelles applications ont une dépendance vulnérable ?", an);
+        assertTrue(r.answer().contains("Aucune application analysée"), r.answer());
+    }
+
+    @Test
+    void countReposQuestionWithFilterFallsBackToSearch() {
+        String n = "cr" + System.nanoTime();
+        newAnalysis(n);
+        ChatResponse r = chat.ask("Combien de projets sont en Java ?", null);
+        assertFalse(r.answer().contains("dépôt(s) connu(s)"), r.answer());
+
+        r = chat.ask("Combien de projets gèrent les paiements ?", null);
+        assertFalse(r.answer().contains("dépôt(s) connu(s)"), r.answer());
+
+        r = chat.ask("Combien de dépôts y a-t-il ?", null);
+        assertEquals("FACT", r.kind());
+        assertTrue(r.answer().contains("dépôt(s) connu(s)"), r.answer());
+
+        r = chat.ask("Combien de dépôts sont analysés ?", null);
+        assertTrue(r.answer().contains("dépôt(s) connu(s)"), r.answer());
     }
 
     @Test

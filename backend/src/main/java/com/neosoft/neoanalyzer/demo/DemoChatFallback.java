@@ -92,18 +92,37 @@ public class DemoChatFallback {
     private ChatResponse recorded(String question, Long analysisId) {
         String key = normalize(question);
         String repo = repoOf(analysisId);
-        Entry best = null;
         for (Entry e : load()) {
-            if (key.equals(normalize(e.question()))) {
-                if (best == null || repo.equals(e.analysisRepo())) {
-                    best = e;
-                }
+            if (key.equals(normalize(e.question())) && repo.equals(e.analysisRepo())) {
+                return new ChatResponse(e.answer(), e.kind(), refreshSources(e.sources(), resolveAnalysisId(analysisId, repo)), 0, true);
             }
         }
-        if (best == null) {
-            return new ChatResponse(NO_ANSWER, "NOT_FOUND", List.of(), 0, false);
+        return new ChatResponse(NO_ANSWER, "NOT_FOUND", List.of(), 0, false);
+    }
+
+    /** Rejoue uniquement si l'entrée correspond au dépôt de l'analyse demandée ; recalcule l'analysisId des sources. */
+    private Long resolveAnalysisId(Long analysisId, String repo) {
+        if (analysisId != null) {
+            return analysisId;
         }
-        return new ChatResponse(best.answer(), best.kind(), best.sources() == null ? List.of() : best.sources(), 0, true);
+        if ("*".equals(repo)) {
+            return null;
+        }
+        List<Long> l = jdbc.queryForList("SELECT a.id FROM analyses a JOIN repos r ON r.id = a.repo_id"
+                + " WHERE r.name = ? AND a.status = 'DONE' ORDER BY a.id DESC LIMIT 1", Long.class, repo);
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    private List<ChatSource> refreshSources(List<ChatSource> sources, Long resolvedAnalysisId) {
+        if (sources == null) {
+            return List.of();
+        }
+        if (resolvedAnalysisId == null) {
+            return sources;
+        }
+        return sources.stream()
+                .map(s -> new ChatSource(s.type(), s.label(), resolvedAnalysisId, s.filePath(), s.line(), s.category(), s.excerptNumber()))
+                .toList();
     }
 
     private ChatResponse recordIfNeeded(String question, Long analysisId, ChatResponse r) {
