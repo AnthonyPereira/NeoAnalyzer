@@ -52,6 +52,35 @@ final class MiniProject {
 
                     @RequestMapping(value = "/multi", method = {RequestMethod.GET, RequestMethod.DELETE})
                     public void multi() { }
+
+                    @GetMapping(ApiPaths.USERS)
+                    public String usersConst() { return "u"; }
+
+                    @GetMapping(Missing.USERS)
+                    public String usersMissing() { return "m"; }
+                }
+                """);
+        JavaTestSupport.write(root, BASE + "web/ApiPaths.java", """
+                package com.acme.shop.web;
+
+                public final class ApiPaths {
+                    private ApiPaths() { }
+                    public static final String ORDERS = "/api/orders";
+                    public static final String USERS = "/api/users";
+                }
+                """);
+        JavaTestSupport.write(root, BASE + "web/ConstController.java", """
+                package com.acme.shop.web;
+
+                import org.springframework.web.bind.annotation.GetMapping;
+                import org.springframework.web.bind.annotation.RequestMapping;
+                import org.springframework.web.bind.annotation.RestController;
+
+                @RestController
+                @RequestMapping(ApiPaths.ORDERS)
+                public class ConstController {
+                    @GetMapping("/const")
+                    public String constPath() { return "c"; }
                 }
                 """);
         JavaTestSupport.write(root, BASE + "web/CreateOrderRequest.java", """

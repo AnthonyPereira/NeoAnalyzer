@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -74,6 +75,11 @@ class QualityTest {
         jdbc.update("INSERT INTO java_deps(analysis_id, from_fqn, to_fqn, kind) VALUES (?, 'com.acme.web.Ctl', 'com.acme.repo.Repo', 'FIELD')", id);
         jdbc.update("INSERT INTO java_cycles(analysis_id, level, path) VALUES (?, 'PACKAGE', '[\"com.acme.a\",\"com.acme.b\",\"com.acme.a\"]')", id);
         jdbc.update("INSERT INTO java_cycles(analysis_id, level, path) VALUES (?, 'CLASS', '[\"com.acme.a.God\",\"com.acme.a.Coupled\"]')", id);
+        // I16 : dépendance réelle entre les packages com.acme.a et com.acme.b du cycle
+        jdbc.update("INSERT INTO java_deps(analysis_id, from_fqn, to_fqn, kind) VALUES (?, 'com.acme.a.God', 'com.acme.b.Small', 'FIELD')", id);
+        jdbc.update("INSERT INTO java_members(analysis_id, type_id, kind, name, signature, type_name, start_line, end_line) "
+                + "VALUES (?,?,'FIELD','small','Small small','Small',13,13)", id, jdbc.queryForObject(
+                "SELECT id FROM java_types WHERE analysis_id = ? AND fqn = 'com.acme.a.God'", Long.class, id));
         jdbc.update("INSERT INTO duplicates(analysis_id, file_a, start_a, end_a, file_b, start_b, end_b, lines) "
                 + "VALUES (?, 'src/God.java', 10, 39, 'src/Coupled.java', 20, 49, 30)", id);
         jdbc.update("INSERT INTO duplicates(analysis_id, file_a, start_a, end_a, file_b, start_b, end_b, lines) "
@@ -106,8 +112,9 @@ class QualityTest {
         Map<String, Object> pc = findings("CYCLE").stream().filter(f -> ((String) f.get("title")).contains("PACKAGE")).findFirst().get();
         assertEquals("HIGH", pc.get("severity"));
         assertTrue(((String) pc.get("title")).contains("com.acme.a → com.acme.b → com.acme.a"));
-        assertNotNull(pc.get("file_path"));
-        assertNotNull(pc.get("start_line"));
+        // I16 : le constat cite la dépendance réelle, pas le premier type par ordre alphabétique
+        assertEquals("src/God.java", pc.get("file_path"));
+        assertEquals(13, ((Number) pc.get("start_line")).intValue());
         assertEquals(1, findings("DUPLICATION").size());
         assertEquals("LOW", findings("DUPLICATION").get(0).get("severity"));
         List<Map<String, Object>> lv = findings("LAYER_VIOLATION");
@@ -185,5 +192,48 @@ class QualityTest {
         when(llm.isConfigured()).thenReturn(false);
         mvc.perform(post("/api/findings/" + fid + "/refactoring")).andExpect(status().isServiceUnavailable());
         assertFalse(QualityController.looksLikeDiff("+++ seulement"));
+    }
+
+    @Test
+    void detectReturnsIdsMatchingInsertedRows() {
+        // B4 : INSERT ... RETURNING id, plus de SELECT last_insert_rowid() hors transaction
+        when(llm.isConfigured()).thenReturn(false);
+        var cands = step.detect(id);
+        List<Long> dbIds = jdbc.queryForList(
+                "SELECT id FROM findings WHERE analysis_id = ? AND category = 'QUALITY'", Long.class, id);
+        assertEquals(dbIds.size(), cands.size());
+        assertTrue(cands.stream().allMatch(c -> dbIds.contains(c.id())),
+                "ids retournés " + cands.stream().map(c -> String.valueOf(c.id())).toList() + " vs " + dbIds);
+    }
+
+    @Test
+    void accessorsAreExcludedFromGodClassThreshold() {
+        // I15 : 45 méthodes stockées dont 32 accesseurs -> 13 méthodes réelles, pas de GOD_CLASS
+        TestData.type(jdbc, id, "com.acme.c.Accessors", "SERVICE", "src/Accessors.java", 1, 100, 100, 45, 12, 1, 0);
+        long tid = jdbc.queryForObject(
+                "SELECT id FROM java_types WHERE analysis_id = ? AND fqn = 'com.acme.c.Accessors'", Long.class, id);
+        for (int i = 0; i < 32; i++) {
+            jdbc.update("INSERT INTO java_members(analysis_id, type_id, kind, name, signature, start_line, end_line, "
+                    + "complexity) VALUES (?,?,'METHOD',?,?,?,1,1)", id, tid, "getProp" + i, "getProp" + i + "()");
+        }
+        when(llm.isConfigured()).thenReturn(false);
+        step.run(ctx);
+        assertTrue(findings("GOD_CLASS").stream()
+                .noneMatch(f -> ((String) f.get("file_path")).equals("src/Accessors.java")));
+        assertEquals(1, findings("GOD_CLASS").size()); // God reste le seul constat GOD_CLASS
+    }
+
+    @Test
+    void aiExplanationStopsAfterThreeConsecutiveLlmFailures() {
+        // I29 : trois LlmException consécutives -> l'étape échoue avec le motif
+        when(llm.isConfigured()).thenReturn(true);
+        AtomicInteger n = new AtomicInteger();
+        when(llm.chatJson(any(), eq(QualityExplanation.class), any())).thenAnswer(inv -> {
+            n.incrementAndGet();
+            throw new LlmException("quota dépassé");
+        });
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> step.run(ctx));
+        assertTrue(ex.getMessage().contains("3 échecs consécutifs"));
+        assertEquals(3, n.get());
     }
 }

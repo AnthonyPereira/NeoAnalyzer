@@ -116,6 +116,79 @@ class JavaSourceParserTest {
     }
 
     @Test
+    void resolvesPathConstantsAndKeepsUnknownExpressions() {
+        Set<String> eps = out.endpoints().stream().map(e -> e.method() + " " + e.path() + " " + e.handler())
+                .collect(Collectors.toSet());
+        // B5 : constante static final String du dépôt résolue, sur la méthode et en préfixe de classe
+        assertTrue(eps.contains("GET /api/orders/api/users usersConst"), eps.toString());
+        assertTrue(eps.contains("GET /api/orders/const constPath"), eps.toString());
+        // constante introuvable : l'expression est conservée
+        assertTrue(eps.contains("GET /api/orders/{Missing.USERS} usersMissing"), eps.toString());
+    }
+
+    @Test
+    void staticImportAndChainedCallsDoNotTargetCurrentClass(@TempDir Path d) throws Exception {
+        JavaTestSupport.write(d, "app/src/main/java/com/acme/x/Handler.java", """
+                package com.acme.x;
+
+                import static com.acme.x.MissingDefs.ok;
+
+                public class Handler {
+                    private final Other other = new Other();
+
+                    int go(String dto) { return ok(dto); }
+
+                    String chain() { return other.load().body(); }
+
+                    String own(String s) { return format(s); }
+
+                    String format(String s) { return s; }
+                }
+                """);
+        JavaTestSupport.write(d, "app/src/main/java/com/acme/x/Other.java", """
+                package com.acme.x;
+
+                public class Other {
+                    public com.acme.ext.Reply load() { return null; }
+                }
+                """);
+        Output o = new JavaSourceParser().parse(d, JavaTestSupport.listFiles(d));
+        // I17 : l'import statique non résolu ne devient pas un appel à la classe courante
+        assertTrue(o.calls().stream().noneMatch(c -> c.calleeMethod().equals("ok")), o.calls().toString());
+        // appel chaîné : cible inconnue, jamais rattachée
+        assertTrue(o.calls().stream().noneMatch(c -> c.calleeMethod().equals("body")), o.calls().toString());
+        // méthode déclarée par la classe courante : appel conservé
+        assertTrue(o.calls().stream().anyMatch(c -> c.calleeMethod().equals("format")
+                && "com.acme.x.Handler".equals(c.calleeFqn())), o.calls().toString());
+    }
+
+    @Test
+    void explicitImportWinsOverSamePackageAndExternalTypeIsDropped(@TempDir Path d) throws Exception {
+        JavaTestSupport.write(d, "app/src/main/java/com/acme/y/User.java", """
+                package com.acme.y;
+
+                import com.other.Foo;
+
+                public class User {
+                    private Foo foo;
+
+                    public Foo getFoo() { return foo; }
+                }
+                """);
+        JavaTestSupport.write(d, "app/src/main/java/com/acme/y/Foo.java", """
+                package com.acme.y;
+
+                public class Foo { }
+                """);
+        Output o = new JavaSourceParser().parse(d, JavaTestSupport.listFiles(d));
+        // S15 : l'import explicite désigne un type externe, aucun dépendance au Foo du même package
+        assertFalse(o.deps().stream().anyMatch(x -> x.from().equals("com.acme.y.User")
+                && x.to().equals("com.acme.y.Foo")), o.deps().toString());
+        assertFalse(o.deps().stream().anyMatch(x -> x.from().equals("com.acme.y.User")
+                && x.to().equals("com.other.Foo")), o.deps().toString());
+    }
+
+    @Test
     void extractsCalls() {
         var calls = out.calls();
         assertTrue(calls.stream().anyMatch(c -> c.callerFqn().endsWith("OrderController") && c.callerMethod().equals("get")
