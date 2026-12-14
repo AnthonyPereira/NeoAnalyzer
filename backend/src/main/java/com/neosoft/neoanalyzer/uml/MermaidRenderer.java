@@ -330,7 +330,10 @@ public final class MermaidRenderer {
                 sb.append("    Note over ").append(ids.of(c.toFqn())).append(": incertain\n");
             }
             if (expanded.add(c.toFqn() + "#" + c.toMethod())) {
-                emit(sb, uncertain, byCaller, ids, c.toFqn(), c.toMethod(), expanded, depth + 1, truncated);
+                // I18 : le saut interface -> implémentation ne consomme pas de profondeur
+                boolean jump = !c.resolved() && c.fromMethod().equals(c.toMethod());
+                emit(sb, uncertain, byCaller, ids, c.toFqn(), c.toMethod(), expanded, jump ? depth : depth + 1,
+                        truncated);
             }
         }
     }
