@@ -50,17 +50,18 @@ public class LlmClient {
 	private record Parsed<T>(T value, String error) {
 	}
 
-	private final RestClient http;
+	private record Config(RestClient http, String baseUrl, String apiKey, String model, String embeddingsModel,
+			boolean jsonMode) {
+	}
+
+	private final RestClient.Builder builder;
 	private final JsonMapper mapper;
 	private final Validator validator;
 	private final TokenBudget budget;
 	private final LlmCallLog callLog;
-	private final String baseUrl;
-	private final String apiKey;
-	private final String model;
-	private final String embeddingsModel;
-	private final boolean jsonMode;
 	private final long retryBaseMs;
+	private final boolean applyTimeout;
+	private volatile Config config;
 
 	@Autowired
 	public LlmClient(RestClient.Builder builder, JsonMapper mapper, Validator validator, TokenBudget budget,
@@ -76,31 +77,47 @@ public class LlmClient {
 	LlmClient(RestClient.Builder builder, JsonMapper mapper, Validator validator, TokenBudget budget,
 			LlmCallLog callLog, String baseUrl, String apiKey, String model, String embeddingsModel,
 			boolean jsonMode, int timeoutSeconds, long retryBaseMs, boolean applyTimeout) {
-		if (applyTimeout) {
-			JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
-					HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(timeoutSeconds)).build());
-			factory.setReadTimeout(Duration.ofSeconds(timeoutSeconds));
-			builder.requestFactory(factory);
-		}
-		this.http = builder.build();
+		this.builder = builder;
 		this.mapper = mapper.rebuild().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 		this.validator = validator;
 		this.budget = budget;
 		this.callLog = callLog;
-		this.baseUrl = baseUrl == null ? "" : baseUrl.trim().replaceAll("/+$", "");
-		this.apiKey = apiKey == null ? "" : apiKey.trim();
-		this.model = model == null ? "" : model.trim();
-		this.embeddingsModel = embeddingsModel == null ? "" : embeddingsModel.trim();
-		this.jsonMode = jsonMode;
 		this.retryBaseMs = retryBaseMs;
+		this.applyTimeout = applyTimeout;
+		this.config = build(baseUrl, apiKey, model, embeddingsModel, jsonMode, timeoutSeconds);
+	}
+
+	/** Reconstruit le RestClient à partir d'un clone propre du builder ; fabrique avec délai seulement si applyTimeout. */
+	private Config build(String baseUrl, String apiKey, String model, String embeddingsModel, boolean jsonMode,
+			int timeoutSeconds) {
+		RestClient.Builder b = builder.clone();
+		if (applyTimeout) {
+			JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
+					HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(timeoutSeconds)).build());
+			factory.setReadTimeout(Duration.ofSeconds(timeoutSeconds));
+			b.requestFactory(factory);
+		}
+		return new Config(b.build(),
+				baseUrl == null ? "" : baseUrl.trim().replaceAll("/+$", ""),
+				apiKey == null ? "" : apiKey.trim(),
+				model == null ? "" : model.trim(),
+				embeddingsModel == null ? "" : embeddingsModel.trim(),
+				jsonMode);
+	}
+
+	/** Change la configuration du modèle sans redémarrer l'application. */
+	public void reconfigure(String baseUrl, String apiKey, String model, String embeddingsModel, boolean jsonMode,
+			int timeoutSeconds) {
+		config = build(baseUrl, apiKey, model, embeddingsModel, jsonMode, timeoutSeconds);
 	}
 
 	public boolean isConfigured() {
-		return !baseUrl.isEmpty() && !model.isEmpty();
+		Config c = config;
+		return !c.baseUrl().isEmpty() && !c.model().isEmpty();
 	}
 
 	public String model() {
-		return model;
+		return config.model();
 	}
 
 	public int contextTokens() {
@@ -108,58 +125,62 @@ public class LlmClient {
 	}
 
 	public boolean embeddingsAvailable() {
-		return !baseUrl.isEmpty() && !embeddingsModel.isEmpty();
+		Config c = config;
+		return !c.baseUrl().isEmpty() && !c.embeddingsModel().isEmpty();
 	}
 
 	public String chat(List<ChatMessage> messages, LlmCallContext ctx) {
 		ctx = orDefault(ctx);
 		requireConfigured();
-		Reply reply = complete(messages, false, ctx);
-		record(ctx, messages, reply, "OK", null);
+		Config c = config;
+		Reply reply = complete(c, messages, false, ctx);
+		record(c.model(), ctx, messages, reply, "OK", null);
 		return reply.content();
 	}
 
 	public <T> T chatJson(List<ChatMessage> messages, Class<T> type, LlmCallContext ctx) {
 		ctx = orDefault(ctx);
 		requireConfigured();
+		Config c = config;
 		List<ChatMessage> sent = withSchemaInstruction(messages, type);
-		Reply reply = complete(sent, jsonMode, ctx);
+		Reply reply = complete(c, sent, c.jsonMode(), ctx);
 		Parsed<T> parsed = parse(reply.content(), type);
 		if (parsed.error() == null) {
-			record(ctx, sent, reply, "OK", null);
+			record(c.model(), ctx, sent, reply, "OK", null);
 			return parsed.value();
 		}
-		record(ctx, sent, reply, "INVALID_RETRY", parsed.error());
+		record(c.model(), ctx, sent, reply, "INVALID_RETRY", parsed.error());
 		List<ChatMessage> retry = new ArrayList<>(sent);
 		retry.add(ChatMessage.assistant(reply.content()));
 		retry.add(ChatMessage.user("Ta réponse précédente est invalide : " + parsed.error()
 				+ ". Réponds à nouveau uniquement avec un objet JSON valide conforme au schéma."));
-		Reply second = complete(retry, jsonMode, ctx);
+		Reply second = complete(c, retry, c.jsonMode(), ctx);
 		Parsed<T> parsed2 = parse(second.content(), type);
 		if (parsed2.error() == null) {
-			record(ctx, retry, second, "OK", null);
+			record(c.model(), ctx, retry, second, "OK", null);
 			return parsed2.value();
 		}
-		record(ctx, retry, second, "INVALID", parsed2.error());
+		record(c.model(), ctx, retry, second, "INVALID", parsed2.error());
 		throw new LlmException("Réponse du modèle invalide : " + parsed2.error());
 	}
 
 	public float[] embed(String text, LlmCallContext ctx) {
-		if (!embeddingsAvailable()) {
+		Config c = config;
+		if (c.baseUrl().isEmpty() || c.embeddingsModel().isEmpty()) {
 			throw new LlmException("Embeddings non configurés : renseigner LLM_BASE_URL et EMBEDDINGS_MODEL dans .env");
 		}
 		ctx = orDefault(ctx);
 		List<ChatMessage> msgs = List.of(ChatMessage.user(text));
 		String excerpt = excerpt(msgs);
 		int estimated = TokenBudget.estimate(msgs);
-		checkBudget(estimated, ctx, excerpt);
-		Map<String, Object> body = Map.of("model", embeddingsModel, "input", text);
+		checkBudget(c.model(), estimated, ctx, excerpt);
+		Map<String, Object> body = Map.of("model", c.embeddingsModel(), "input", text);
 		long start = System.currentTimeMillis();
-		JsonNode json = post("/embeddings", body, embeddingsModel, ctx, excerpt, estimated);
+		JsonNode json = post(c, "/embeddings", body, c.embeddingsModel(), ctx, excerpt, estimated);
 		long duration = System.currentTimeMillis() - start;
 		JsonNode vector = json.path("data").path(0).path("embedding");
 		if (!vector.isArray() || vector.isEmpty()) {
-			callLog.insert(ctx.analysisId(), ctx.purpose(), embeddingsModel, estimated, null, duration, "ERROR",
+			callLog.insert(ctx.analysisId(), ctx.purpose(), c.embeddingsModel(), estimated, null, duration, "ERROR",
 					"Réponse d'embeddings illisible", excerpt);
 			throw new LlmException("Réponse d'embeddings illisible");
 		}
@@ -167,7 +188,7 @@ public class LlmClient {
 		for (int i = 0; i < result.length; i++) {
 			result[i] = (float) vector.get(i).asDouble();
 		}
-		callLog.insert(ctx.analysisId(), ctx.purpose(), embeddingsModel,
+		callLog.insert(ctx.analysisId(), ctx.purpose(), c.embeddingsModel(),
 				json.path("usage").path("prompt_tokens").asInt(estimated), null, duration, "OK", null, excerpt);
 		return result;
 	}
@@ -181,23 +202,23 @@ public class LlmClient {
 	}
 
 	/** Contrôle du budget, envoi (avec reprises), lecture de la réponse. Journalise seulement les échecs. */
-	private Reply complete(List<ChatMessage> messages, boolean json, LlmCallContext ctx) {
+	private Reply complete(Config c, List<ChatMessage> messages, boolean json, LlmCallContext ctx) {
 		String excerpt = excerpt(messages);
 		int estimated = TokenBudget.estimate(messages);
-		checkBudget(estimated, ctx, excerpt);
+		checkBudget(c.model(), estimated, ctx, excerpt);
 		Map<String, Object> body = new LinkedHashMap<>();
-		body.put("model", model);
+		body.put("model", c.model());
 		body.put("messages", messages.stream().map(m -> Map.of("role", m.role(), "content", m.content())).toList());
 		body.put("temperature", 0.1);
 		if (json) {
 			body.put("response_format", Map.of("type", "json_object"));
 		}
 		long start = System.currentTimeMillis();
-		JsonNode root = post("/chat/completions", body, model, ctx, excerpt, estimated);
+		JsonNode root = post(c, "/chat/completions", body, c.model(), ctx, excerpt, estimated);
 		long duration = System.currentTimeMillis() - start;
 		JsonNode contentNode = root.path("choices").path(0).path("message").path("content");
 		if (!contentNode.isString()) {
-			callLog.insert(ctx.analysisId(), ctx.purpose(), model, estimated, null, duration, "ERROR",
+			callLog.insert(ctx.analysisId(), ctx.purpose(), c.model(), estimated, null, duration, "ERROR",
 					"Réponse du modèle illisible", excerpt);
 			throw new LlmException("Réponse du modèle illisible");
 		}
@@ -208,7 +229,7 @@ public class LlmClient {
 		return new Reply(content, promptTokens, completionTokens, duration);
 	}
 
-	private void checkBudget(int estimated, LlmCallContext ctx, String excerpt) {
+	private void checkBudget(String model, int estimated, LlmCallContext ctx, String excerpt) {
 		if (estimated > budget.inputBudget()) {
 			String msg = "Budget de tokens dépassé : " + estimated + " estimés pour " + budget.inputBudget()
 					+ " autorisés";
@@ -223,7 +244,7 @@ public class LlmClient {
 	}
 
 	/** POST avec 3 reprises (réseau, 5xx, 429). En cas d'échec final : ligne ERROR + LlmException. */
-	private JsonNode post(String path, Object body, String modelName, LlmCallContext ctx, String excerpt,
+	private JsonNode post(Config c, String path, Object body, String modelName, LlmCallContext ctx, String excerpt,
 			int estimatedTokens) {
 		String payload = mapper.writeValueAsString(body);
 		long start = System.currentTimeMillis();
@@ -232,10 +253,10 @@ public class LlmClient {
 		for (int attempt = 0; attempt <= MAX_RETRIES; attempt++) {
 			long waitMs = retryBaseMs << attempt;
 			try {
-				RestClient.RequestBodySpec req = http.post().uri(baseUrl + path).contentType(MediaType.APPLICATION_JSON)
-						.accept(MediaType.APPLICATION_JSON);
-				if (!apiKey.isEmpty()) {
-					req = req.header("Authorization", "Bearer " + apiKey);
+				RestClient.RequestBodySpec req = c.http().post().uri(c.baseUrl() + path)
+						.contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON);
+				if (!c.apiKey().isEmpty()) {
+					req = req.header("Authorization", "Bearer " + c.apiKey());
 				}
 				String response = req.body(payload).retrieve().body(String.class);
 				if (response == null || response.isBlank()) {
@@ -313,7 +334,8 @@ public class LlmClient {
 		}
 	}
 
-	private void record(LlmCallContext ctx, List<ChatMessage> sent, Reply reply, String status, String error) {
+	private void record(String model, LlmCallContext ctx, List<ChatMessage> sent, Reply reply, String status,
+			String error) {
 		callLog.insert(ctx.analysisId(), ctx.purpose(), model, reply.promptTokens(), reply.completionTokens(),
 				reply.durationMs(), status, error, excerpt(sent));
 	}
