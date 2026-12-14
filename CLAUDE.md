@@ -39,6 +39,7 @@ Langue : documentation, UI, messages et commentaires en **français**. Code (nom
 
 Tout passe par `.env` (modèle dans `.env.example`, jamais de valeur réelle commitée) :
 - `GITHUB_TOKEN`
+- `GITLAB_URL`, `GITLAB_TOKEN` (facultatifs) ; ces valeurs sont aussi modifiables dans l'onglet Paramètres (E11-01)
 - `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_CONTEXT_TOKENS`
 - `EMBEDDINGS_MODEL` (si disponible)
 
@@ -55,9 +56,9 @@ Tout passe par `.env` (modèle dans `.env.example`, jamais de valeur réelle com
 ## Sécurité et confidentialité
 
 - **Secrets détectés toujours masqués** (`sk-****9f2`) dans l'UI, les logs, les rapports et les prompts de debug.
-- `GITHUB_TOKEN` et `LLM_API_KEY` ne sont jamais loggés ni affichés.
+- `GITHUB_TOKEN`, `GITLAB_TOKEN` et `LLM_API_KEY` ne sont jamais loggés ni affichés.
 - Seuls nom et version des dépendances partent vers OSV.dev, jamais de code.
-- Données autorisées : **uniquement les dépôts du compte `AnthonyPereira`**. N'ajouter aucun dépôt d'un collègue ou de Neosoft sans accord explicite de l'utilisateur.
+- Données autorisées : **uniquement les dépôts du compte `AnthonyPereira`** (et, sur GitLab, les projets dont l'utilisateur est propriétaire). N'ajouter aucun dépôt d'un collègue ou de Neosoft sans accord explicite de l'utilisateur.
 - Les vulnérabilités de démo sont plantées **uniquement** sur la branche `poc-security-demo` de `bankflow` (E9-02). Ne jamais les fusionner, ni pousser sur `main`.
 - Les refactorisations et correctifs sont **proposés** (diff), jamais appliqués automatiquement aux dépôts analysés.
 - Tout rapport de sécurité affiche : *« Pré-audit assisté par IA — ne remplace pas un audit de sécurité professionnel. »*
@@ -89,5 +90,5 @@ Seul le Java est analysé en profondeur. Les autres langages sont limités à l'
 - Une story à la fois, citée par son ID dans les commits (`E3-01: parse Java classes`), sur une branche `feature/*` issue de `develop`.
 - Respecter la Definition of Done (`BACKLOG.md` §9) : vérification sur un dépôt réel, schémas validés, sources affichées, aucun secret, tokens tracés, README à jour.
 - Garder le code simple : c'est un POC. Pas d'abstraction tant qu'il n'y a pas un deuxième cas d'usage réel.
-- Hors périmètre (ne pas implémenter sans demande) : GitLab/Bitbucket, Jira/Confluence, DAST, multi-utilisateur, application automatique de correctifs.
+- Hors périmètre (ne pas implémenter sans demande) : Bitbucket, Jira/Confluence, DAST, multi-utilisateur, application automatique de correctifs.
 - Questions encore ouvertes sur Qwen (fenêtre de contexte, quotas, conservation du code) : voir `BACKLOG.md` §8. Ne pas présumer des réponses. Garder ces valeurs configurables.
