@@ -487,7 +487,7 @@ final class JavaRules {
             }
             ev.append(lines.get(i - 1).stripTrailing());
         }
-        String evidence = Masking.maskAll(ev.toString());
+        String evidence = Masking.maskFile(path, ev.toString());
         if (evidence.length() > 600) {
             evidence = evidence.substring(0, 600) + "…";
         }

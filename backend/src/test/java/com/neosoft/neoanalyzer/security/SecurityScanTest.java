@@ -79,6 +79,25 @@ class SecurityScanTest {
     }
 
     @Test
+    void detectsAdminKeysDespiteMinSuffix() {
+        for (String key : new String[] {"adminPassword", "admin_password", "ADMIN_TOKEN"}) {
+            assertThat(SecretRules.scanLine("a.properties", 1, key + "=Fake-Value-42", false, false)).isNotEmpty();
+        }
+        assertThat(SecretRules.scanLine("a.properties", 1, "password.min=Fake-Value-42", false, false)).isEmpty();
+    }
+
+    @Test
+    void detectsValuesWithDelimitersWithoutLeaking() {
+        for (String value : new String[] {"Fa ke9pass", "Fa,ke9pass", "Fa;ke9pass", "Fa*ke9pass"}) {
+            for (var found : List.of(SecretRules.scanLine("a.properties", 1, "db.password=" + value, false, false),
+                    SecretRules.scanLine("A.java", 1, "String password = \"" + value + "\";", false, true))) {
+                assertThat(found).hasSize(1);
+                assertThat(found.get(0).evidence()).contains("****").doesNotContain("ke9pa");
+            }
+        }
+    }
+
+    @Test
     void injectionsAreDetected() throws Exception {
         String java = """
                 package a;

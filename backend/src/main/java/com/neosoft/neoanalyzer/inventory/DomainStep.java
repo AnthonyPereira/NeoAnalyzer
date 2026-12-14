@@ -108,7 +108,7 @@ public class DomainStep implements AnalysisStep {
         try {
             Path p = ctx.repoDir().resolve(path);
             String text = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
-            String masked = SecretMasker.maskInText(text);
+            String masked = SecretMasker.maskInText(text, path);
             return masked.length() > 3000 ? masked.substring(0, 3000) : masked;
         } catch (Exception e) {
             return "(README illisible)";

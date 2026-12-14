@@ -9,6 +9,6 @@ public class IngestConfig {
     /** Les contenus de fichiers affichés passent toujours par le masquage des secrets. */
     @Bean
     public ContentMasker contentMasker() {
-        return SecretMasker::maskInText;
+        return (path, text) -> SecretMasker.maskInText(text, path);
     }
 }

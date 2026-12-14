@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import com.neosoft.neoanalyzer.common.SecretMasker;
 import com.neosoft.neoanalyzer.llm.ChatMessage;
 import com.neosoft.neoanalyzer.llm.LlmCallContext;
 import com.neosoft.neoanalyzer.llm.LlmClient;
@@ -91,7 +90,7 @@ public class SecurityQualificationStep implements AnalysisStep {
                 String code;
                 if (String.valueOf(f.get("rule")).startsWith("SECRET_")) {
                     code = "(code environnant non transmis pour un secret) Preuve masquée :\n"
-                            + Masking.maskAll(String.valueOf(f.get("evidence")));
+                            + Masking.maskFile(file, String.valueOf(f.get("evidence")));
                 } else {
                     code = codeAround(ctx.repoDir(), file, (Number) f.get("start_line"), (Number) f.get("end_line"),
                             secretLines(ctx.analysisId(), file));
@@ -112,7 +111,7 @@ public class SecurityQualificationStep implements AnalysisStep {
     }
 
     private static String mask(String s) {
-        return s == null ? null : Masking.maskAll(SecretMasker.maskInText(s));
+        return s == null ? null : Masking.maskAll(s);
     }
 
     /** Lignes du fichier portant un constat SECRET_*. */
@@ -169,7 +168,7 @@ public class SecurityQualificationStep implements AnalysisStep {
                     if (l.length() > Masking.MAX_LINE) {
                         l = l.substring(0, Masking.MAX_LINE) + "…";
                     }
-                    l = Masking.maskAll(SecretMasker.maskInText(l));
+                    l = Masking.maskFile(file, l);
                 }
                 out.add(i + ": " + l);
             }

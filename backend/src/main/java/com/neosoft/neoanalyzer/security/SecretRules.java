@@ -8,6 +8,8 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.neosoft.neoanalyzer.common.SecretMasker;
+
 /** E6-01 : détection de secrets codés en dur. Jamais de valeur en clair dans les constats. */
 final class SecretRules {
 
@@ -19,7 +21,9 @@ final class SecretRules {
     private static final Pattern PLACEHOLDER = Pattern.compile(
             "(?i)^(change[-_]?me.*|x{3,}.*|\\*+|\\.{3,}|your[-_].*|<.*>|todo|null|none|nil|true|false|dummy|example.*|placeholder|password|secret|token|undefined|string|empty)$");
     private static final Pattern BAD_KEY_SUFFIX = Pattern.compile(
-            "(?i)(expir\\w*|validity|ttl|uri|url|header|type|prefix|name|length|endpoint|path|enabled|timeout|duration|claim|field|param\\w*|attribute|location|file|id|encoder|strength|policy|pattern|regex|min\\w*|max\\w*|required|mask|class|provider|algorithm|alg|issuer|audience)$");
+            "(?i)(?:expir\\w*|validity|ttl|uri|url|header|type|prefix|name|length|endpoint|path|enabled|timeout|duration|claim|field|param\\w*|attribute|location|file|id|encoder|strength|policy|pattern|regex|min\\w*|max\\w*|required|mask|class|provider|algorithm|alg|issuer|audience)");
+    private static final Pattern WORD_BOUNDARY = Pattern
+            .compile("[.\\-_]+|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])");
     private static final Pattern ALPHA_ONLY = Pattern.compile("[A-Za-z]+");
 
     private SecretRules() {
@@ -39,32 +43,35 @@ final class SecretRules {
 
         if (PRIVATE_KEY.matcher(line).find()) {
             out.add(new ScanFinding("SECRET_PRIVATE_KEY", "Clé privée en clair dans le dépôt", sevCrit, path, lineNo,
-                    trim(Masking.maskAll(line)), "CWE-321"));
+                    trim(Masking.maskFile(path, line)), "CWE-321"));
         }
-        find(out, seen, Masking.AWS, 0, "SECRET_AWS_KEY", "Clé d'accès AWS en dur", sevCrit, "CWE-798", path, lineNo, line);
-        find(out, seen, Masking.SK, 0, "SECRET_API_KEY", "Clé d'API (sk-…) en dur", sevHigh, "CWE-798", path, lineNo, line);
-        find(out, seen, Masking.GITHUB, 0, "SECRET_GITHUB_TOKEN", "Jeton GitHub en dur", sevHigh, "CWE-798", path, lineNo,
+        find(out, seen, SecretMasker.AWS, 0, "SECRET_AWS_KEY", "Clé d'accès AWS en dur", sevCrit, "CWE-798", path, lineNo, line);
+        find(out, seen, SecretMasker.SK, 0, "SECRET_API_KEY", "Clé d'API (sk-…) en dur", sevHigh, "CWE-798", path, lineNo, line);
+        find(out, seen, SecretMasker.GITHUB, 0, "SECRET_GITHUB_TOKEN", "Jeton GitHub en dur", sevHigh, "CWE-798", path, lineNo,
                 line);
-        find(out, seen, Masking.JWT, 0, "SECRET_JWT", "Jeton JWT en dur", sevHigh, "CWE-798", path, lineNo, line);
+        find(out, seen, SecretMasker.GITLAB, 0, "SECRET_GITLAB_TOKEN", "Jeton GitLab en dur", sevHigh, "CWE-798", path, lineNo,
+                line);
+        find(out, seen, SecretMasker.JWT, 0, "SECRET_JWT", "Jeton JWT en dur", sevHigh, "CWE-798", path, lineNo, line);
         if (longLine) {
             return out; // lignes très longues (minifiées) : seuls les motifs fixes ci-dessus sont cherchés
         }
-        Matcher um = Masking.URL_CREDS.matcher(line);
+        Matcher um = SecretMasker.URL_CREDS.matcher(line);
         while (um.find()) {
             String pwd = um.group(1);
             if (!isPlaceholder(pwd) && seen.add(pwd)) {
                 out.add(new ScanFinding("SECRET_URL_CREDENTIALS", "URL contenant des identifiants", sevHigh, path, lineNo,
-                        trim(Masking.maskAll(line, pwd)), "CWE-798"));
+                        trim(Masking.maskValues(path, line, pwd)), "CWE-798"));
             }
         }
 
-        Matcher kv = Masking.KEY_VALUE.matcher(line);
+        Matcher kv = SecretMasker.KEY_VALUE.matcher(line);
         while (kv.find()) {
             String key = kv.group(1);
             String sep = kv.group(2);
-            String quote = kv.group(3);
-            String value = kv.group(4);
-            if (seen.contains(value) || value.contains("*") || isPlaceholder(value) || value.length() < 4) {
+            String quote = kv.group(3) == null ? "" : kv.group(3);
+            String value = line.substring(kv.end(), SecretMasker.findValueEnd(line, kv, path));
+            if (seen.contains(value) || SecretMasker.isMasked(value) || isPlaceholder(value) || value.length() < 4
+                    || (code && SecretMasker.isExpression(value))) {
                 continue;
             }
             if (code && quote.isEmpty()) {
@@ -73,15 +80,15 @@ final class SecretRules {
             if (!kvAllowed || (sep.equals(":") && !colonAllowed) || insidePlaceholder(line, kv.start())) {
                 continue;
             }
-            String lastSegment = key.toLowerCase(Locale.ROOT).replaceAll(".*[.\\-_]", "");
-            if (BAD_KEY_SUFFIX.matcher(key).find() || BAD_KEY_SUFFIX.matcher(lastSegment).matches()) {
+            if (BAD_KEY_SUFFIX.matcher(findLastWord(key)).matches()) {
                 continue;
             }
             if (value.equalsIgnoreCase(key) || (code && ALPHA_ONLY.matcher(value).matches() && value.length() <= 20)) {
                 continue;
             }
             boolean passwordKey = key.toLowerCase(Locale.ROOT).matches(".*(password|passwd|pwd).*");
-            if (!code && (value.matches("(?i)([a-z_.\\-]+\\(.*|\\$.*|%.*|@.*|[!&*].*)")
+            if (!code && (value.matches("(?i)([a-z_.\\-]+\\(.*|\\$.*|%.*|@.*)")
+                    || (lowerPath.matches(".*\\.ya?ml$") && value.matches("[!&*].*"))
                     || (!passwordKey && value.matches("\\d+")))) {
                 continue;
             }
@@ -90,7 +97,7 @@ final class SecretRules {
             }
             if (seen.add(value)) {
                 out.add(new ScanFinding("SECRET_HARDCODED", "Secret codé en dur (" + key + ")", sevHigh, path, lineNo,
-                        trim(Masking.maskAll(line, value)), "CWE-798"));
+                        trim(Masking.maskValues(path, line, value)), "CWE-798"));
             }
         }
 
@@ -105,7 +112,7 @@ final class SecretRules {
                     continue;
                 }
                 out.add(new ScanFinding("SECRET_HIGH_ENTROPY", "Chaîne à forte entropie en contexte sensible", sevHigh,
-                        path, lineNo, trim(Masking.maskAll(line, cand)), "CWE-798"));
+                        path, lineNo, trim(Masking.maskValues(path, line, cand)), "CWE-798"));
                 break;
             }
         }
@@ -118,9 +125,15 @@ final class SecretRules {
         while (m.find()) {
             String v = m.group(group);
             if (seen.add(v)) {
-                out.add(new ScanFinding(rule, title, sev, path, lineNo, trim(Masking.maskAll(line, v)), cwe));
+                out.add(new ScanFinding(rule, title, sev, path, lineNo, trim(Masking.maskValues(path, line, v)), cwe));
             }
         }
+    }
+
+    /** Dernier mot d'une clé découpée sur . - _ et camelCase. */
+    private static String findLastWord(String key) {
+        String[] words = WORD_BOUNDARY.split(key);
+        return words.length == 0 ? key : words[words.length - 1];
     }
 
     /** Vrai si la position est à l'intérieur d'un ${...} (substitution shell ou Spring). */
