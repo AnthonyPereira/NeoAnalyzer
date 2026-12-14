@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
-import { AnalysisDetail, Repo, StartResult } from '../core/models';
+import { AnalysisDetail, Repo, StartResult, SyncStatus } from '../core/models';
 
 const icon = (s: string) => ({ DONE: '✅', FAILED: '❌', ERROR: '❌', SKIPPED: '⏭', RUNNING: '⏳', PENDING: '⏳' } as Record<string, string>)[s] ?? '•';
 
@@ -13,8 +13,12 @@ const icon = (s: string) => ({ DONE: '✅', FAILED: '❌', ERROR: '❌', SKIPPED
   template: `
     <div class="page">
       <h1>Dépôts</h1>
+      @if (sync(); as s) {
+        @if (s.lastSyncAt) { <p class="muted">Dernière synchronisation : {{ s.lastSyncAt }}</p> }
+        @for (e of s.errors; track $index) { <div class="alert">{{ e }}</div> }
+      }
       <div class="row-flex">
-        <button type="button" (click)="load(true)" [disabled]="loading()">Actualiser depuis GitHub</button>
+        <button type="button" (click)="load(true)" [disabled]="loading()">Actualiser</button>
         <button type="button" (click)="analyzeSelection()" [disabled]="!selected().size">Analyser la sélection ({{ selected().size }})</button>
         <button type="button" class="secondary" (click)="showLocal.set(!showLocal())" [attr.aria-expanded]="showLocal()">Ajouter un dépôt local {{ showLocal() ? '▲' : '▼' }}</button>
         @if (loading()) { <span class="muted" role="status">Chargement…</span> }
@@ -34,7 +38,7 @@ const icon = (s: string) => ({ DONE: '✅', FAILED: '❌', ERROR: '❌', SKIPPED
         @for (r of repos(); track r.id) {
           <tr>
             <td><input type="checkbox" [checked]="selected().has(r.id)" (change)="toggle(r.id)" [attr.aria-label]="'Sélectionner ' + r.name" /></td>
-            <td><strong>{{ r.name }}</strong> @if (r.private) { <span class="badge">privé</span> } @if (r.source === 'LOCAL') { <span class="badge">local</span> }</td>
+            <td><strong>{{ r.name }}</strong> @if (r.private) { <span class="badge">privé</span> } @if (r.source === 'GITLAB') { <span class="badge">GitLab</span> } @if (r.source === 'LOCAL') { <span class="badge">local</span> }</td>
             <td>{{ r.mainLanguage ?? '—' }}</td>
             <td>{{ size(r.sizeKb) }}</td>
             <td>{{ r.pushedAt ? r.pushedAt.slice(0, 10) : '—' }}</td>
@@ -56,7 +60,7 @@ const icon = (s: string) => ({ DONE: '✅', FAILED: '❌', ERROR: '❌', SKIPPED
               <label class="muted"><input type="checkbox" [checked]="force().has(r.id)" (change)="toggleForce(r.id)" /> forcer</label>
             </td>
           </tr>
-        } @empty { <tr><td colspan="7" class="muted">Aucun dépôt. Utilisez « Actualiser depuis GitHub » ou ajoutez un dépôt local.</td></tr> }
+        } @empty { <tr><td colspan="7" class="muted">Aucun dépôt. Utilisez « Actualiser » pour recharger la liste ou ajoutez un dépôt local.</td></tr> }
         </tbody>
       </table></div>
     </div>
@@ -72,23 +76,38 @@ export class ReposPage {
   readonly messages = signal<string[]>([]);
   readonly showLocal = signal(false);
   readonly progress = signal<Record<number, AnalysisDetail>>({});
+  readonly sync = signal<SyncStatus | null>(null);
   local = { name: '', path: '', branch: 'main' };
   icon = icon;
   private watched = new Map<number, number>(); // analysisId -> repoId
   private timer: ReturnType<typeof setInterval> | null = null;
+  private refreshTimer: ReturnType<typeof setInterval> | null = null;
+  private onFocus = () => this.load(false);
 
   constructor() {
     this.load(false);
-    inject(DestroyRef).onDestroy(() => this.timer && clearInterval(this.timer));
+    const destroyRef = inject(DestroyRef);
+    // Rafraîchissement silencieux : toutes les 60 s et au retour de focus de la fenêtre.
+    this.refreshTimer = setInterval(() => this.load(false), 60_000);
+    window.addEventListener('focus', this.onFocus);
+    destroyRef.onDestroy(() => {
+      this.timer && clearInterval(this.timer);
+      this.refreshTimer && clearInterval(this.refreshTimer);
+      window.removeEventListener('focus', this.onFocus);
+    });
   }
 
   load(refresh: boolean) {
     this.loading.set(true);
-    this.api.repos(refresh).subscribe({
+    // Appels périodiques silencieux : pas de bannière d'erreur globale.
+    this.api.repos(refresh, !refresh).subscribe({
       next: (r) => {
         this.repos.set(r);
         this.loading.set(false);
+        const known = new Set(r.map((x) => x.id));
+        this.selected.update((s) => { const n = new Set([...s].filter((id) => known.has(id))); return n.size === s.size ? s : n; });
         r.forEach((x) => x.latestAnalysis && ['PENDING', 'RUNNING'].includes(x.latestAnalysis.status) && this.watch(x.latestAnalysis.id, x.id));
+        this.api.syncStatus().subscribe({ next: (s) => this.sync.set(s), error: () => undefined });
       },
       error: () => this.loading.set(false),
     });
