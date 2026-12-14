@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ChatPanelComponent } from './chat-panel';
 import { ChatSource } from '../core/models';
+import { vi } from 'vitest';
 
 describe('ChatPanelComponent.link', () => {
   let http: HttpTestingController;
@@ -49,5 +50,21 @@ describe('ChatPanelComponent.link', () => {
     const c = create(null);
     const l = c.link({ type: 'FICHE', label: 'Tableau de bord', analysisId: null })!;
     expect(l.route).toEqual(['/']);
+  });
+
+  it('fait défiler le journal après le rendu de la réponse (I31)', async () => {
+    const fixture = TestBed.createComponent(ChatPanelComponent);
+    fixture.componentRef.setInput('analysisId', null);
+    const c = fixture.componentInstance;
+    fixture.detectChanges();
+    http.expectOne((r) => r.url.includes('/api/chat/suggestions')).flush([]);
+    const el = (fixture.nativeElement as HTMLElement).querySelector('.msgs') as HTMLDivElement;
+    el.style.flex = '0 0 40px';
+    el.style.height = '40px';
+    const spy = vi.spyOn(c, 'scrollToLast');
+    c.messages.set(Array.from({ length: 30 }, (_, i) => ({ role: 'bot' as const, text: 'ligne ' + i })));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(spy).toHaveBeenCalled();
   });
 });

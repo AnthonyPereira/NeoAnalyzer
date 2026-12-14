@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { AnalysisDetail, Repo, StartResult, SyncStatus } from '../core/models';
 
-const statusIcon = (s: string) => ({ DONE: '✅', FAILED: '❌', ERROR: '❌', SKIPPED: '⏭', RUNNING: '⏳', PENDING: '⏳' } as Record<string, string>)[s] ?? '•';
+const getStatusIcon = (s: string) => ({ DONE: '✅', FAILED: '❌', ERROR: '❌', SKIPPED: '⏭', RUNNING: '⏳', PENDING: '⏳' } as Record<string, string>)[s] ?? '•';
 
 @Component({
   selector: 'app-repos',
@@ -20,7 +21,7 @@ const statusIcon = (s: string) => ({ DONE: '✅', FAILED: '❌', ERROR: '❌', S
       }
       <div class="row-flex">
         <button type="button" (click)="load(true)" [disabled]="loading()">Actualiser</button>
-        <button type="button" (click)="analyzeSelection()" [disabled]="!selected().size || selectionBusy()">Analyser la sélection ({{ selected().size }})</button>
+        <button type="button" (click)="analyzeSelection()" [disabled]="!selected().size || isSelectionBusy()">Analyser la sélection ({{ selected().size }})</button>
         <button type="button" class="secondary" (click)="showLocal.set(!showLocal())" [attr.aria-expanded]="showLocal()">Ajouter un dépôt local {{ showLocal() ? '▲' : '▼' }}</button>
         @if (loading()) { <span class="muted" role="status">Chargement…</span> }
       </div>
@@ -50,14 +51,14 @@ const statusIcon = (s: string) => ({ DONE: '✅', FAILED: '❌', ERROR: '❌', S
               } @else { <span class="muted">jamais</span> }
               @if (progress()[r.id]; as p) {
                 <ul class="steps">
-                  @for (s of p.steps; track s.step) { <li>{{ iconFor(s.status) }} {{ s.step }} @if (s.message) { <span [class.err]="s.status === 'FAILED' || s.status === 'ERROR'">— {{ s.message }}</span> }</li> }
+                  @for (s of p.steps; track s.step) { <li>{{ getIconFor(s.status) }} {{ s.step }} @if (s.message) { <span [class.err]="s.status === 'FAILED' || s.status === 'ERROR'">— {{ s.message }}</span> }</li> }
                 </ul>
                 @if (p.error) { <div class="alert">{{ p.error }}</div> }
                 @if (p.status === 'DONE') { <a [routerLink]="['/analyses', p.id]">Ouvrir la fiche</a> }
               }
             </td>
             <td class="row-flex">
-              <button type="button" class="small" (click)="analyze(r)" [disabled]="starting().has(r.id) || analysisRunning(r)">Analyser</button>
+              <button type="button" class="small" (click)="analyze(r)" [disabled]="starting().has(r.id) || isAnalysisRunning(r)">Analyser</button>
               <label class="muted"><input type="checkbox" [checked]="force().has(r.id)" (change)="toggleForce(r.id)" /> forcer</label>
             </td>
           </tr>
@@ -81,7 +82,7 @@ export class ReposPage {
   readonly starting = signal(new Set<number>());
   readonly loaded = signal(false);
   local = { name: '', path: '', branch: 'main' };
-  iconFor = statusIcon;
+  getIconFor = getStatusIcon;
   private watched = new Map<number, number>(); // analysisId -> repoId
   private destroyRef: DestroyRef | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -122,20 +123,19 @@ export class ReposPage {
   }
 
   size(kb?: number) { return kb == null ? '—' : kb > 1024 ? (kb / 1024).toFixed(1) + ' Mo' : kb + ' Ko'; }
-  analysisRunning(r: Repo) {
+  isAnalysisRunning(r: Repo) {
     const p = this.progress()[r.id];
     return ['PENDING', 'RUNNING'].includes(r.latestAnalysis?.status ?? '') || ['PENDING', 'RUNNING'].includes(p?.status ?? '');
   }
-  selectionBusy() { return this.starting().size > 0; }
+  isSelectionBusy() { return this.starting().size > 0; }
   toggle(id: number) { this.selected.update((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); }
   toggleForce(id: number) { this.force.update((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); }
 
   analyze(r: Repo) {
     this.starting.update((s) => new Set(s).add(r.id));
-    this.api.startAnalysis(r.id, this.force().has(r.id)).pipe(takeUntilDestroyed(this.destroyRef!)).subscribe({
+    this.api.startAnalysis(r.id, this.force().has(r.id)).pipe(finalize(() => this.removeStarting(r.id)), takeUntilDestroyed(this.destroyRef!)).subscribe({
       next: (res) => this.started(r, res),
       error: () => undefined,
-      complete: () => this.starting.update((s) => { const n = new Set(s); n.delete(r.id); return n; }),
     });
   }
   analyzeSelection() {
@@ -145,12 +145,14 @@ export class ReposPage {
       const r = this.repos().find((x) => x.id === id);
       if (!r) return;
       this.starting.update((s) => new Set(s).add(id));
-      this.api.startAnalysis(id, this.force().has(id)).pipe(takeUntilDestroyed(this.destroyRef!)).subscribe({
+      this.api.startAnalysis(id, this.force().has(id)).pipe(finalize(() => this.removeStarting(id)), takeUntilDestroyed(this.destroyRef!)).subscribe({
         next: (res) => this.started(r, res),
         error: () => undefined,
-        complete: () => this.starting.update((s) => { const n = new Set(s); n.delete(id); return n; }),
       });
     });
+  }
+  private removeStarting(id: number) {
+    this.starting.update((s) => { const n = new Set(s); n.delete(id); return n; });
   }
   private started(r: Repo | undefined, res: StartResult) {
     const name = r?.name ?? 'dépôt';
@@ -178,7 +180,13 @@ export class ReposPage {
           this.repos.update((l) => l.map((x) => (x.id === rid ? { ...x, latestAnalysis: { id: a.id, status: a.status, commitSha: a.commitSha, finishedAt: a.finishedAt } } : x)));
           if (!['PENDING', 'RUNNING'].includes(a.status)) { this.watched.delete(aid); this.stopIfIdle(); }
         },
-        error: () => { this.inFlight.delete(aid); this.watched.delete(aid); this.stopIfIdle(); },
+        error: () => {
+          this.inFlight.delete(aid);
+          this.watched.delete(aid);
+          // Une erreur de polling ne doit pas laisser le dépôt en RUNNING à l'écran (I31).
+          this.progress.update((p) => { if (!(rid in p)) return p; const n = { ...p }; delete n[rid]; return n; });
+          this.stopIfIdle();
+        },
       });
     }
   }

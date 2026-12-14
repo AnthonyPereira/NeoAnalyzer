@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { until } from '../core/util';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -28,8 +28,8 @@ interface Msg { role: 'user' | 'bot'; text: string; answer?: ChatAnswer; error?:
             <div class="text" [class.err]="m.error">{{ m.text }}</div>
             @if (m.answer; as a) {
               @for (s of a.sources; track $index) {
-                @if (link(s); as l) { <a class="source" [routerLink]="l.route" [queryParams]="l.query">{{ s.label }}</a> }
-                @else { <span class="source">{{ s.label }}</span> }
+                @if (link(s); as l) { <a class="source" [routerLink]="l.route" [queryParams]="l.query">@if (s.excerptNumber != null) { [{{ s.excerptNumber }}] }{{ s.label }}</a> }
+                @else { <span class="source">@if (s.excerptNumber != null) { [{{ s.excerptNumber }}] }{{ s.label }}</span> }
               }
               <div class="muted small">{{ a.durationMs }} ms@if (a.recorded) { <span class="badge ok">Réponse enregistrée</span> }</div>
             }
@@ -77,7 +77,8 @@ export class ChatPanelComponent {
       this.api.suggestions(id).pipe(until(oc)).subscribe({ next: (s) => this.suggestions.set(s), error: () => undefined });
       if (id != null) this.api.analysis(id, true).pipe(until(oc)).subscribe({ next: (a) => this.repoName.set(a.repoName), error: () => undefined });
     });
-    effect(() => { this.messages(); this.scrollToLast(); });
+    // Le défilement doit s'exécuter après le rendu de la nouvelle réponse (I31).
+    afterRenderEffect(() => { this.messages(); this.scrollToLast(); });
   }
 
   scrollToLast() {
@@ -88,8 +89,9 @@ export class ChatPanelComponent {
   kindLabel(k: string) { return k === 'FACT' ? 'Fait' : k === 'DEDUCTION' ? "Déduction de l'IA" : 'Non trouvé'; }
 
   link(s: ChatSource) {
-    const id = s.analysisId ?? this.analysisId();
-    if (id == null) return { route: ['/'], query: {} };
+    // Source sans analyse (tableau de bord du patrimoine) : toujours vers « / », sans repli sur l'analyse courante (I31).
+    if (s.analysisId == null) return { route: ['/'], query: {} };
+    const id = s.analysisId;
     if (s.type === 'CODE') return { route: ['/analyses', id], query: { tab: 'code', path: s.filePath ?? undefined, line: s.line ?? undefined } };
     if (s.type === 'FINDING') {
       const quality = s.category != null ? s.category === 'QUALITY' : /qualit|design|conception/i.test(s.label);

@@ -57,8 +57,14 @@ import { STATUSES } from './quality-tab';
       </table></div>
 
       <h2>Dépendances vulnérables ({{ r.vulnerabilities.length }})</h2>
-      @if (r.vulnerabilityCheck && !r.vulnerabilityCheck.checked) {
-        <div class="notice" role="alert">Vérification OSV non effectuée@if (r.vulnerabilityCheck.error) { : {{ r.vulnerabilityCheck.error }} }</div>
+      @if (r.vulnerabilityCheck && (!r.vulnerabilityCheck.checked || (r.vulnerabilityCheck.uncheckedDependencies ?? 0) > 0 || r.vulnerabilityCheck.error)) {
+        <div class="notice" role="alert">
+          @if (!r.vulnerabilityCheck.checked) {
+            Vérification OSV non effectuée@if (r.vulnerabilityCheck.error) { : {{ r.vulnerabilityCheck.error }} }
+          } @else {
+            Vérification OSV partielle@if (r.vulnerabilityCheck.error) { : {{ r.vulnerabilityCheck.error }} } @if ((r.vulnerabilityCheck.uncheckedDependencies ?? 0) > 0) { — {{ r.vulnerabilityCheck.uncheckedDependencies }} dépendance(s) non vérifiée(s) (version manquante ou plage non exploitable). }
+          }
+        </div>
       } @else if (r.vulnerabilityCheck.checkedAt) { <p class="muted">Vérifié via OSV.dev le {{ r.vulnerabilityCheck?.checkedAt }}</p> }
       <div class="table-wrap"><table>
         <thead><tr><th>Dépendance</th><th>CVE</th><th>Sévérité</th><th>Version corrigée</th><th>Source</th><th>Vérifié le</th></tr></thead>
@@ -67,7 +73,7 @@ import { STATUSES } from './quality-tab';
             <tr><td>{{ v.name }} {{ v.version }}</td><td>{{ v.vulnId }} @if (v.aliases.length) { <span class="muted">({{ v.aliases.join(', ') }})</span> }</td><td><span [class]="sev(v.severity)">{{ v.severity }}</span></td>
               <td>{{ v.fixedVersion ?? '—' }}</td>
               <td>@if (v.sourceUrl; as u) { <a [href]="u" target="_blank" rel="noopener">OSV</a> }</td><td>{{ v.checkedAt ?? '—' }}</td></tr>
-          } @empty { <tr><td colspan="6" class="muted">@if (r.vulnerabilityCheck?.checked) { Aucune dépendance vulnérable connue. } @else { Résultat inconnu : vérification OSV non effectuée. }</td></tr> }
+          } @empty { <tr><td colspan="6" class="muted">@if (r.vulnerabilityCheck?.checked && !r.vulnerabilityCheck?.uncheckedDependencies && !r.vulnerabilityCheck?.error) { Aucune dépendance vulnérable connue. } @else { Résultat incomplet ou inconnu : vérification OSV non effectuée ou partielle. }</td></tr> }
         </tbody>
     </table></div>
     } @else if (error()) { <div class="alert" role="alert">Rapport de sécurité indisponible.</div> } @else { <p class="muted">Chargement du rapport…</p> }

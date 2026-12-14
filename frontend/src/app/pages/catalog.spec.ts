@@ -27,16 +27,16 @@ describe('CatalogPage', () => {
   it('bascule le sens du tri sur un deuxième clic (S13)', () => {
     const c = create();
     c.sortBy('name');
-    expect(c.ariaSort('name')).toBe('ascending');
+    expect(c.getAriaSort('name')).toBe('ascending');
     c.sortBy('name');
-    expect(c.ariaSort('name')).toBe('descending');
+    expect(c.getAriaSort('name')).toBe('descending');
   });
 
   it('aria-sort vaut none sur les colonnes non triées (S13)', () => {
     const c = create();
     c.sortBy('riskScore');
-    expect(c.ariaSort('name')).toBe('none');
-    expect(c.ariaSort('riskScore')).toBe('ascending');
+    expect(c.getAriaSort('name')).toBe('none');
+    expect(c.getAriaSort('riskScore')).toBe('ascending');
   });
 
   it('le message vide n’apparaît qu’après un succès (I12)', () => {

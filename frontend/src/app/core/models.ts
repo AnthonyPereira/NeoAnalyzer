@@ -85,8 +85,8 @@ export interface Vulnerability {
 export interface SecurityReport {
   disclaimer: string; analysisId: number; summary: { text: string; priorities?: string[] | null; aiGenerated: boolean };
   counts: Record<string, number>; findings: Finding[]; vulnerabilities: Vulnerability[]; vulnerabilityCounts: Record<string, number>;
-  vulnerabilityCheck: { checked: boolean; checkedAt?: string | null; error?: string | null };
+  vulnerabilityCheck: { checked: boolean; checkedAt?: string | null; error?: string | null; uncheckedDependencies?: number; rangeVersions?: number };
 }
 export type ChatSourceCategory = 'QUALITY' | 'SECURITY';
-export interface ChatSource { type: 'CODE' | 'FICHE' | 'FINDING'; label: string; analysisId: number | null; filePath?: string | null; line?: number | null; category?: ChatSourceCategory | null }
+export interface ChatSource { type: 'CODE' | 'FICHE' | 'FINDING'; label: string; analysisId: number | null; filePath?: string | null; line?: number | null; category?: ChatSourceCategory | null; excerptNumber?: number | null }
 export interface ChatAnswer { answer: string; kind: 'FACT' | 'DEDUCTION' | 'NOT_FOUND'; sources: ChatSource[]; durationMs: number; recorded: boolean }

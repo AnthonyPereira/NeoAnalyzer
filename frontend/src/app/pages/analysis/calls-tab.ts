@@ -19,12 +19,23 @@ import { LlmCalls } from '../../core/models';
           } @empty { <tr><td colspan="6" class="muted">Aucun appel IA pour cette analyse.</td></tr> }
         </tbody>
       </table></div>
-    } @else { <p class="muted">Chargement…</p> }
+    } @else if (err()) { <div class="alert" role="alert">Appels au modèle indisponibles.</div> } @else { <p class="muted">Chargement…</p> }
   `,
 })
 export class CallsTab {
   readonly analysisId = input.required<number>();
   private api = inject(ApiService);
   readonly d = signal<LlmCalls | null>(null);
-  constructor() { effect((oc) => this.api.llmCalls(this.analysisId()).pipe(until(oc)).subscribe({ next: (d) => this.d.set(d), error: () => undefined })); }
+  readonly err = signal(false);
+  constructor() {
+    effect((oc) => {
+      // Changement d'analyse : on réinitialise les signaux (I31).
+      this.analysisId();
+      this.d.set(null); this.err.set(false);
+      this.api.llmCalls(this.analysisId()).pipe(until(oc)).subscribe({
+        next: (d) => this.d.set(d),
+        error: () => this.err.set(true),
+      });
+    });
+  }
 }
