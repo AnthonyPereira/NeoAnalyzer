@@ -110,7 +110,10 @@ public class AnalysisRepository {
     }
 
     public List<Long> latestIdPerRepo() {
-        return jdbc.queryForList("SELECT MAX(id) FROM analyses GROUP BY repo_id ORDER BY MAX(id) DESC", Long.class);
+        return jdbc.queryForList("""
+                SELECT MAX(a.id) FROM analyses a JOIN repos r ON r.id = a.repo_id
+                GROUP BY a.repo_id ORDER BY MAX(a.id) DESC
+                """, Long.class);
     }
 
     public Map<String, Object> findRow(long id) {

@@ -35,7 +35,9 @@ Variables du fichier `.env` (jamais commité, aucune valeur réelle dans `.env.e
 | Variable | Rôle |
 |---|---|
 | `GITHUB_TOKEN` | jeton d'accès GitHub (sans lui, seuls les dépôts publics sont visibles) |
-| `GITHUB_USER` | compte analysé (défaut `AnthonyPereira`) |
+| `GITHUB_USER` | compte analysé (seul `AnthonyPereira` est accepté) |
+| `GITLAB_URL` | instance GitLab, en `https://` (défaut `https://gitlab.com`) |
+| `GITLAB_TOKEN` | jeton GitLab (`read_api` et `read_repository`) ; seuls les projets dont vous êtes propriétaire sont listés |
 | `LLM_BASE_URL` | URL de base de l'API compatible OpenAI (ex. `https://hote/v1`) |
 | `LLM_API_KEY` | clé de l'API (laisser vide si inutile) |
 | `LLM_MODEL` | nom du modèle |
@@ -51,6 +53,12 @@ Variables du fichier `.env` (jamais commité, aucune valeur réelle dans `.env.e
 | `POC_DEMO_FILE` | fichier des réponses enregistrées (défaut `../demo/chat-answers.json`) |
 | `POC_GT_DIR` | clones de référence pour `prepare-demo` (défaut `../workspace/gt`) |
 | `POC_EVAL_DIR` | dossier de sortie du banc (défaut `../eval`) |
+
+Les variables GitHub, GitLab et modèle se modifient aussi dans l'onglet **Paramètres** de l'application : le `.env` est réécrit, les valeurs sont appliquées sans redémarrage et les analyses peuvent être lancées à l'enregistrement. Les jetons et la clé ne sont jamais renvoyés au navigateur.
+
+La liste des dépôts est resynchronisée avec les comptes à l'ouverture de la page « Dépôts » puis chaque minute. Un dépôt disparu du compte est masqué ; ses analyses sont conservées et réapparaissent avec lui.
+
+L'API n'a pas d'authentification : elle n'écoute que sur `127.0.0.1`.
 
 Sans `LLM_BASE_URL` et `LLM_MODEL`, l'IA est désactivée : les analyses déterministes restent disponibles, les étapes IA sont marquées ignorées.
 

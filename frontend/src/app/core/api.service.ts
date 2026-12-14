@@ -13,7 +13,10 @@ export class ApiService {
   private a = (id: number) => `/api/analyses/${id}`;
 
   health() { return this.http.get<M.Health>('/api/health', silent()); }
-  repos(refresh = false) { return this.http.get<M.Repo[]>('/api/repos', { params: new HttpParams().set('refresh', refresh) }); }
+  getSettings() { return this.http.get<M.Settings>('/api/settings'); }
+  saveSettings(body: M.SettingsSave) { return this.http.put<M.SettingsSaveResult>('/api/settings', body); }
+  getSyncStatus() { return this.http.get<M.SyncStatus>('/api/repos/sync-status', silent()); }
+  repos(refresh = false, quiet = false) { return this.http.get<M.Repo[]>('/api/repos', { params: new HttpParams().set('refresh', refresh), ...(quiet ? silent() : {}) }); }
   startAnalysis(repoId: number, force: boolean) {
     return this.http.post<M.StartResult>(`/api/repos/${repoId}/analyses`, null, { params: new HttpParams().set('force', force) });
   }

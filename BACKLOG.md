@@ -450,6 +450,11 @@ Estimation en **points** (Fibonacci). Une story = une valeur démontrable.
 
 **E10-04 — Répétitions.** 3 répétitions chronométrées réussies (critère S7) ; vérifier qu'aucun secret réel n'apparaît à l'écran.
 
+### Épopée E11 — Paramètres et forges (ajout du 14 décembre 2026)
+
+**E11-01 — Paramètres dans l'application et compatibilité GitLab.** *En tant qu'utilisateur, je veux configurer les comptes et le modèle depuis l'interface, afin de lancer les analyses sans modifier de fichier ni redémarrer.*
+Critères : onglet « Paramètres » qui lit et réécrit `.env` (secrets jamais renvoyés au navigateur) ; application à chaud ; analyses lancées à l'enregistrement si demandé ; dépôts GitHub et projets GitLab possédés par le titulaire du jeton ; liste resynchronisée avec les comptes (un dépôt disparu est masqué, ses analyses conservées).
+
 ---
 
 ## 7. Plan de release (sprints d'une semaine, 1 à 2 développeurs)
@@ -515,7 +520,7 @@ Questions 4 à 6 : sans réponse à ce jour.
 ## 10. Suite après le POC (hors backlog actuel)
 
 - Ouvrir à d'autres dépôts (collègues, Neosoft) → activer la concentration de connaissance (003).
-- Connecteurs GitLab / Bitbucket, puis Jira / Confluence → rapprochement avec **004 Incident Knowledge Base**.
+- Connecteur Bitbucket (GitLab : fait en E11-01), puis Jira / Confluence → rapprochement avec **004 Incident Knowledge Base**.
 - Veille continue des CVE et fins de support → **006 Technology Watch** (regroupement C complet).
 - Autres langages (TypeScript/Angular en priorité, déjà présent dans mes dépôts).
 - Multi-utilisateur, droits par projet, déploiement on-premise.

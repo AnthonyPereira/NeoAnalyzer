@@ -13,13 +13,20 @@ public final class TokenBudget {
 	static final String TRUNCATED = "[tronqué]";
 	private static final String SEPARATOR = "\n\n";
 
-	private final int contextTokens;
-	private final int outputReserve;
+	/** Configuration courante, remplacée atomiquement par reconfigure. */
+	private record Config(int contextTokens, int outputReserve) {
+	}
+
+	private volatile Config config;
 
 	public TokenBudget(@Value("${LLM_CONTEXT_TOKENS:32000}") int contextTokens,
 			@Value("${LLM_OUTPUT_RESERVE:4000}") int outputReserve) {
-		this.contextTokens = contextTokens;
-		this.outputReserve = outputReserve;
+		this.config = new Config(contextTokens, outputReserve);
+	}
+
+	/** Change la fenêtre de contexte et la réserve de sortie sans redémarrer l'application. */
+	public void reconfigure(int contextTokens, int outputReserve) {
+		config = new Config(contextTokens, outputReserve);
 	}
 
 	public static int estimate(String text) {
@@ -66,11 +73,12 @@ public final class TokenBudget {
 	}
 
 	public int contextTokens() {
-		return contextTokens;
+		return config.contextTokens();
 	}
 
 	/** Contexte - réserve de sortie - marge de 10 % du contexte. */
 	public int inputBudget() {
-		return Math.max(0, (int) (contextTokens * 0.9) - outputReserve);
+		Config c = config;
+		return Math.max(0, (int) (c.contextTokens() * 0.9) - c.outputReserve());
 	}
 }

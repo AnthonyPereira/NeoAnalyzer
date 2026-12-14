@@ -11,6 +11,7 @@ import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.transport.CredentialsProvider;
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -19,10 +20,30 @@ import org.springframework.stereotype.Component;
 public class Cloner {
     public static final int MAX_SIZE_KB = 51200;
 
-    private final String token;
+    /** Configuration courante (GitHub et GitLab), remplacée atomiquement par reconfigure. */
+    private record Config(String githubToken, String gitlabUrl, String gitlabToken) {
+    }
 
-    public Cloner(@Value("${GITHUB_TOKEN:}") String token) {
-        this.token = token == null ? "" : token.trim();
+    private volatile Config config;
+
+    public Cloner(String token) {
+        this.config = new Config(token == null ? "" : token.trim(), "", "");
+    }
+
+    @Autowired
+    public Cloner(@Value("${GITHUB_TOKEN:}") String githubToken,
+                  @Value("${GITLAB_URL:https://gitlab.com}") String gitlabUrl,
+                  @Value("${GITLAB_TOKEN:}") String gitlabToken) {
+        this.config = new Config(githubToken == null ? "" : githubToken.trim(),
+                gitlabUrl == null ? "" : gitlabUrl.trim().replaceAll("/+$", ""),
+                gitlabToken == null ? "" : gitlabToken.trim());
+    }
+
+    /** Change les identifiants GitHub / GitLab sans redémarrer l'application. */
+    public void reconfigure(String githubToken, String gitlabUrl, String gitlabToken) {
+        config = new Config(githubToken == null ? "" : githubToken.trim(),
+                gitlabUrl == null ? "" : gitlabUrl.trim().replaceAll("/+$", ""),
+                gitlabToken == null ? "" : gitlabToken.trim());
     }
 
     public static void ensureSize(Integer sizeKb) {
@@ -68,10 +89,18 @@ public class Cloner {
     }
 
     private CredentialsProvider credentials(String url) {
-        if (token.isEmpty() || !url.startsWith("https://github.com/")) {
-            return null;
+        Config c = config;
+        if (url.startsWith("https://github.com/")) {
+            if (c.githubToken().isEmpty()) {
+                return null;
+            }
+            return new UsernamePasswordCredentialsProvider("x-access-token", c.githubToken());
         }
-        return new UsernamePasswordCredentialsProvider("x-access-token", token);
+        String base = c.gitlabUrl();
+        if (base.startsWith("https://") && url.startsWith(base + "/") && !c.gitlabToken().isEmpty()) {
+            return new UsernamePasswordCredentialsProvider("oauth2", c.gitlabToken());
+        }
+        return null;
     }
 
     public static void deleteRecursively(Path dir) throws IOException {

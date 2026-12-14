@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.neosoft.poc.github.GithubClient;
 import com.neosoft.poc.github.GithubException;
-import com.neosoft.poc.github.GithubRepo;
 import com.neosoft.poc.pipeline.PipelineService;
 import com.neosoft.poc.pipeline.PipelineService.StartResult;
 
@@ -44,28 +43,32 @@ public class RepoController {
     private final PipelineService pipeline;
     private final ContentMasker masker;
     private final JsonMapper json;
+    private final RepoSyncService syncService;
 
     public RepoController(RepoRepository repos, AnalysisRepository analyses, GithubClient github,
-                          PipelineService pipeline, ContentMasker masker, JsonMapper json) {
+                          PipelineService pipeline, ContentMasker masker, JsonMapper json,
+                          RepoSyncService syncService) {
         this.repos = repos;
         this.analyses = analyses;
         this.github = github;
         this.pipeline = pipeline;
         this.masker = masker;
         this.json = json;
+        this.syncService = syncService;
     }
 
     @GetMapping("/repos")
     public List<Map<String, Object>> listRepos(@RequestParam(defaultValue = "false") boolean refresh) {
-        if (refresh || repos.countGithub() == 0) {
-            for (GithubRepo r : github.listRepos()) {
-                String languages;
-                try {
-                    languages = json.writeValueAsString(github.languages(r.fullName()));
-                } catch (GithubException e) {
-                    languages = "{}";
+        // La synchronisation est tentée à chaque requête (limitée en interne par l'intervalle minimal).
+        syncService.sync(refresh);
+        if (refresh) {
+            RepoSyncService.Status status = syncService.getStatus();
+            if (!status.errors().isEmpty() && repos.countAll() == 0) {
+                RuntimeException failure = syncService.getLastFailure();
+                if (failure instanceof GithubException ge) {
+                    throw ge;
                 }
-                repos.upsertGithub(r, languages);
+                throw new GithubException(502, status.errors().get(0));
             }
         }
         List<Map<String, Object>> out = new ArrayList<>();
@@ -73,6 +76,12 @@ public class RepoController {
             out.add(toRepoJson(r));
         }
         return out;
+    }
+
+    /** État de la dernière synchronisation des dépôts distants. */
+    @GetMapping("/repos/sync-status")
+    public RepoSyncService.Status getSyncStatus() {
+        return syncService.getStatus();
     }
 
     private Map<String, Object> toRepoJson(Map<String, Object> r) {

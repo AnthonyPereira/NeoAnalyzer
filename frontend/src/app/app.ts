@@ -20,6 +20,7 @@ import { ErrorService } from './core/errors';
         <a routerLink="/repos" routerLinkActive="active">Dépôts</a>
         <a routerLink="/catalog" routerLinkActive="active">Catalogue</a>
         <a routerLink="/map" routerLinkActive="active">Carte</a>
+        <a routerLink="/settings" routerLinkActive="active">Paramètres</a>
       </nav>
       <span class="spacer"></span>
       @if (!llm()) { <span class="badge warn" title="Les analyses déterministes restent disponibles">IA : non configurée</span> }
@@ -61,6 +62,7 @@ export class App {
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e) => {
       const m = /^\/analyses\/(\d+)/.exec(e.urlAfterRedirects);
       this.analysisId.set(m ? Number(m[1]) : null);
+      this.api.health().subscribe({ next: (h) => this.llm.set(h.llmConfigured), error: () => this.llm.set(true) });
     });
   }
 }

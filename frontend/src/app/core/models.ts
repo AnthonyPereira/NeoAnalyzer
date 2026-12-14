@@ -1,10 +1,23 @@
 // Interfaces TS reprenant les formes JSON du contrat d'API (docs/architecture.md).
 export interface Health { status: string; llmConfigured: boolean; model?: string | null; contextTokens?: number }
+export interface Settings {
+  githubUser: string; githubTokenSet: boolean; gitlabUrl: string; gitlabTokenSet: boolean;
+  llmBaseUrl: string; llmApiKeySet: boolean; llmModel: string; llmContextTokens: number; llmOutputReserve: number;
+  llmJsonMode: boolean; llmTimeoutSeconds: number; embeddingsModel: string;
+}
+export interface SettingsSave {
+  githubUser: string; githubToken: string; gitlabUrl: string; gitlabToken: string;
+  llmBaseUrl: string; llmApiKey: string; llmModel: string; llmContextTokens: number; llmOutputReserve: number;
+  llmJsonMode: boolean; llmTimeoutSeconds: number; embeddingsModel: string;
+  clearGithubToken: boolean; clearGitlabToken: boolean; clearLlmApiKey: boolean; startAnalyses: boolean;
+}
+export interface SettingsSaveResult { settings: Settings; analysesStarted: number; warnings: string[] }
+export interface SyncStatus { lastSyncAt: string | null; errors: string[] }
 export interface AnalysisRef { id: number; status: string; commitSha?: string | null; finishedAt?: string | null }
 export interface Repo {
   id: number; fullName: string; name: string; private: boolean; defaultBranch?: string; mainLanguage?: string | null;
   languages?: Record<string, number> | string[]; sizeKb?: number; pushedAt?: string | null; htmlUrl?: string;
-  description?: string | null; source?: string; latestAnalysis: AnalysisRef | null;
+  description?: string | null; source?: 'GITHUB' | 'GITLAB' | 'LOCAL'; latestAnalysis: AnalysisRef | null;
 }
 export interface AnalysisStep { step: string; order: number; status: string; message?: string | null; startedAt?: string | null; finishedAt?: string | null }
 export interface AnalysisDetail {
