@@ -1,5 +1,7 @@
 # Revue générale du code — 14 décembre 2026
 
+
+**État au 14 décembre 2026 : points corrigés sur la branche `feature/corrections-revue-generale` (I28 reste à confirmer avec le vrai modèle).**
 Quatre revues en lecture seule de `develop` (`3a7e58a`). Constats établis par lecture du code : aucun test n'a été lancé pour les reproduire.
 Java : chemins relatifs à `backend/src/main/java/com/neosoft/neoanalyzer/`. Front : relatifs à `frontend/src/app/`.
 Identifiants : **B** bloquant, **I** important, **S** suggestion.
