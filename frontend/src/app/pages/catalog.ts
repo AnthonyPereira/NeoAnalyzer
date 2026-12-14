@@ -21,11 +21,11 @@ type SortKey = 'name' | 'domain' | 'fileCount' | 'pushedAt' | 'riskScore';
       </div>
       <div class="table-wrap"><table>
         <thead><tr>
-          <th class="sortable" (click)="sortBy('name')">Application {{ arrow('name') }}</th>
-          <th class="sortable" (click)="sortBy('domain')">Domaine {{ arrow('domain') }}</th><th>Stack</th>
-          <th class="sortable" (click)="sortBy('fileCount')">Fichiers {{ arrow('fileCount') }}</th>
-          <th class="sortable" (click)="sortBy('pushedAt')">Mis à jour {{ arrow('pushedAt') }}</th>
-          <th class="sortable" (click)="sortBy('riskScore')">Risque {{ arrow('riskScore') }}</th></tr></thead>
+          <th class="sortable" [attr.aria-sort]="ariaSort('name')"><button type="button" (click)="sortBy('name')">Application {{ arrow('name') }}</button></th>
+          <th class="sortable" [attr.aria-sort]="ariaSort('domain')"><button type="button" (click)="sortBy('domain')">Domaine {{ arrow('domain') }}</button></th><th>Stack</th>
+          <th class="sortable" [attr.aria-sort]="ariaSort('fileCount')"><button type="button" (click)="sortBy('fileCount')">Fichiers {{ arrow('fileCount') }}</button></th>
+          <th class="sortable" [attr.aria-sort]="ariaSort('pushedAt')"><button type="button" (click)="sortBy('pushedAt')">Mis à jour {{ arrow('pushedAt') }}</button></th>
+          <th class="sortable" [attr.aria-sort]="ariaSort('riskScore')"><button type="button" (click)="sortBy('riskScore')">Risque {{ arrow('riskScore') }}</button></th></tr></thead>
         <tbody>
           @for (r of rows(); track r.repoId) {
             <tr>
@@ -36,15 +36,18 @@ type SortKey = 'name' | 'domain' | 'fileCount' | 'pushedAt' | 'riskScore';
               <td>{{ r.fileCount ?? '—' }}</td><td>{{ r.pushedAt ? (r.pushedAt.slice(0, 10)) : '—' }}</td>
               <td>@if (r.riskScore != null) { <span [class]="riskClass(r.riskScore)">{{ r.riskScore }}</span> } @else { — }</td>
             </tr>
-          } @empty { <tr><td colspan="6" class="muted">Aucune application.</td></tr> }
+          } @empty { <tr><td colspan="6" class="muted">@if (loaded()) { Aucune application. }</td></tr> }
         </tbody>
       </table></div>
+      @if (error()) { <div class="alert" role="alert">Catalogue indisponible.</div> }
     </div>
   `,
-  styles: [`.preview { font-size: .85rem; max-width: 42rem; margin-top: .2rem; }`],
+  styles: [`.preview { font-size: .85rem; max-width: 42rem; margin-top: .2rem; }`, `.sortable button { background: none; border: 0; font: inherit; color: inherit; cursor: pointer; padding: 0; }`],
 })
 export class CatalogPage {
   readonly all = signal<CatalogRow[]>([]);
+  readonly error = signal(false);
+  readonly loaded = signal(false);
   readonly text = signal('');
   readonly domain = signal('');
   readonly stack = signal('');
@@ -61,8 +64,14 @@ export class CatalogPage {
         return (x < y ? -1 : x > y ? 1 : 0) * dir;
       });
   });
-  constructor() { inject(ApiService).catalog().subscribe({ next: (c) => this.all.set(c), error: () => undefined }); }
+  constructor() {
+    inject(ApiService).catalog().subscribe({
+      next: (c) => { this.all.set(c); this.error.set(false); this.loaded.set(true); },
+      error: () => { this.all.set([]); this.error.set(true); },
+    });
+  }
   sortBy(key: SortKey) { this.sort.update((s) => ({ key, dir: s.key === key ? (-s.dir as 1 | -1) : 1 })); }
   arrow(k: SortKey) { const s = this.sort(); return s.key === k ? (s.dir === 1 ? '▲' : '▼') : ''; }
+  ariaSort(k: SortKey) { const s = this.sort(); return s.key !== k ? 'none' : s.dir === 1 ? 'ascending' : 'descending'; }
   riskClass(n: number) { return 'sev ' + (n >= 50 ? 'sev-critical' : n >= 20 ? 'sev-high' : n > 0 ? 'sev-medium' : 'sev-low'); }
 }

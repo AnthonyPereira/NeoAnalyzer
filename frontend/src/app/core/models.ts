@@ -77,7 +77,7 @@ export interface Finding {
   status: FindingStatus; statusComment?: string | null; source?: string; aiQualified?: boolean; extra?: unknown;
 }
 export interface Quality { findings: Finding[]; topComplex: JavaType[] }
-export interface Refactoring { steps: unknown[]; effort?: string; diff: string }
+export interface Refactoring { steps: unknown[]; effort?: string; diff: string; notes: string }
 export interface Vulnerability {
   id: number; ecosystem: string; name: string; version?: string | null; vulnId: string; aliases: string[]; summary?: string | null;
   severity: string; cvssScore?: number | null; fixedVersion?: string | null; sourceUrl?: string | null; checkedAt?: string | null;
@@ -87,5 +87,6 @@ export interface SecurityReport {
   counts: Record<string, number>; findings: Finding[]; vulnerabilities: Vulnerability[]; vulnerabilityCounts: Record<string, number>;
   vulnerabilityCheck: { checked: boolean; checkedAt?: string | null; error?: string | null };
 }
-export interface ChatSource { type: 'CODE' | 'FICHE' | 'FINDING'; label: string; analysisId: number | null; filePath?: string | null; line?: number | null }
-export interface ChatAnswer { answer: string; kind: 'FACT' | 'DEDUCTION' | 'NOT_FOUND'; sources: ChatSource[]; durationMs: number }
+export type ChatSourceCategory = 'QUALITY' | 'SECURITY';
+export interface ChatSource { type: 'CODE' | 'FICHE' | 'FINDING'; label: string; analysisId: number | null; filePath?: string | null; line?: number | null; category?: ChatSourceCategory | null }
+export interface ChatAnswer { answer: string; kind: 'FACT' | 'DEDUCTION' | 'NOT_FOUND'; sources: ChatSource[]; durationMs: number; recorded: boolean }

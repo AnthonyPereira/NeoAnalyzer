@@ -16,13 +16,15 @@ const esc = (s: string) => s.replace(/["\\]/g, "'");
       <p class="muted">Applications regroupées par domaine (déduit par l'IA) et technologies utilisées. Cliquer sur une application ouvre sa fiche.</p>
       @if (diagram(); as g) {
         <app-mermaid-diagram [definition]="g.def" [nodes]="g.nodes" [navigateToCode]="false" name="carte-patrimoine" (nodeClick)="open($event)" />
-      } @else { <p class="muted">Chargement…</p> }
+      } @else if (error()) { <div class="alert" role="alert">Carte indisponible.</div> } @else { <p class="muted">Chargement…</p> }
     </div>
   `,
 })
 export class MapPage {
   private router = inject(Router);
   readonly data = signal<MapData | null>(null);
+  readonly error = signal(false);
+  readonly loaded = signal(false);
   readonly diagram = computed(() => {
     const d = this.data();
     if (!d) return null;
@@ -46,6 +48,11 @@ export class MapPage {
     if (tech.length) lines.push(`  class ${tech.join(',')} tech;`);
     return { def: lines.join('\n'), nodes };
   });
-  constructor() { inject(ApiService).map().subscribe({ next: (m) => this.data.set(m), error: () => undefined }); }
+  constructor() {
+    inject(ApiService).map().subscribe({
+      next: (m) => { this.data.set(m); this.error.set(false); this.loaded.set(true); },
+      error: () => { this.data.set(null); this.error.set(true); },
+    });
+  }
   open(n: DiagramNode) { void this.router.navigate(['/analyses', n.fqn]); }
 }

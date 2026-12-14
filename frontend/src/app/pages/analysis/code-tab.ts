@@ -18,14 +18,14 @@ const LINE_H = 22;
       <nav class="tree" aria-label="Arborescence des fichiers">
         <ng-template #node let-n>
           @if (n.dir) {
-            <div class="dir" (click)="toggle(n.path)" (keyup.enter)="toggle(n.path)" tabindex="0" role="button">{{ isOpen(n.path) ? '▾' : '▸' }} {{ n.name }}</div>
+            <button type="button" class="dir" (click)="toggle(n.path)" [attr.aria-expanded]="isOpen(n.path)" [attr.aria-label]="'Dossier ' + n.name">{{ isOpen(n.path) ? '▾' : '▸' }} {{ n.name }}</button>
             @if (isOpen(n.path)) { <div class="kids">@for (c of n.children; track c.path) { <ng-container [ngTemplateOutlet]="node" [ngTemplateOutletContext]="{ $implicit: c }" /> }</div> }
           } @else {
             <a class="file" [routerLink]="[]" [queryParams]="{ tab: 'code', path: n.path }" [class.sel]="n.path === path()">{{ n.name }}</a>
           }
         </ng-template>
         @for (c of tree().children; track c.path) { <ng-container [ngTemplateOutlet]="node" [ngTemplateOutletContext]="{ $implicit: c }" /> }
-        @if (!files().length) { <p class="muted">Aucun fichier.</p> }
+        @if (filesErr()) { <div class="alert" role="alert">Liste des fichiers indisponible.</div> } @else if (!files().length && filesLoaded()) { <p class="muted">Aucun fichier.</p> }
       </nav>
       <section class="viewer">
         @if (!path()) { <p class="muted">Sélectionnez un fichier dans l'arborescence.</p> }
@@ -40,14 +40,14 @@ const LINE_H = 22;
               </div>
             </div>
           </div>
-        } @else if (loading()) { <p class="muted">Chargement…</p> }
+        } @else if (fileErr()) { <div class="alert" role="alert">Fichier indisponible.</div> } @else if (loading()) { <p class="muted">Chargement…</p> }
       </section>
     </div>
   `,
   styles: `
     .code-layout { display: grid; grid-template-columns: 300px 1fr; gap: 1rem; align-items: start; }
     .tree { border: 1px solid var(--border); max-height: 75vh; overflow: auto; padding: .4rem; font-size: .8rem; }
-    .dir { cursor: pointer; font-weight: 600; padding: 1px 0; } .kids { margin-left: .9rem; }
+    .dir { cursor: pointer; font-weight: 600; padding: 1px 0; background: none; border: 0; text-align: left; width: 100%; font: inherit; color: inherit; } .kids { margin-left: .9rem; }
     .file { display: block; text-decoration: none; padding: 1px 4px; border-radius: 3px; } .file.sel { background: var(--primary); color: #fff; }
     .viewer { min-width: 0; }
     .scroll { border: 1px solid var(--border); max-height: 75vh; overflow: auto; background: #fff; }
@@ -68,8 +68,11 @@ export class CodeTab {
   private scroll = viewChild<ElementRef<HTMLDivElement>>('scroll');
   readonly lh = LINE_H;
   readonly files = signal<FileEntry[]>([]);
+  readonly filesErr = signal(false);
+  readonly filesLoaded = signal(false);
   readonly file = signal<FileContent | null>(null);
   readonly loading = signal(false);
+  readonly fileErr = signal(false);
   private open = signal(new Set<string>());
   readonly tree = computed(() => {
     const root: TreeNode = { name: '', path: '', dir: true, children: [] };
@@ -92,21 +95,23 @@ export class CodeTab {
     if (!f) return '';
     const ext = f.path.split('.').pop()?.toLowerCase() ?? '';
     const lang = LANG[ext] ?? f.language?.toLowerCase();
-    try {
-      return lang && hljs.getLanguage(lang) ? hljs.highlight(f.content, { language: lang, ignoreIllegals: true }).value : hljs.highlightAuto(f.content.slice(0, 20000)).value;
-    } catch { return f.content.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+    if (lang && hljs.getLanguage(lang)) {
+      try { return hljs.highlight(f.content, { language: lang, ignoreIllegals: true }).value; } catch { /* retombe sur l'échappement */ }
+    }
+    // Langage non reconnu : tout le contenu échappé, sans coloration ni coupe (I34).
+    return f.content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   });
   readonly gutter = computed(() => { const n = (this.file()?.content ?? '').split('\n').length; return Array.from({ length: n }, (_, i) => i + 1).join('\n'); });
 
   constructor() {
-    effect((oc) => this.api.files(this.analysisId()).pipe(until(oc)).subscribe({ next: (f) => this.files.set(f), error: () => undefined }));
+    effect((oc) => this.api.files(this.analysisId()).pipe(until(oc)).subscribe({ next: (f) => { this.files.set(f); this.filesLoaded.set(true); this.filesErr.set(false); }, error: () => { this.files.set([]); this.filesErr.set(true); } }));
     effect((oc) => {
       const p = this.path();
       if (!p) { this.file.set(null); return; }
       const parts = p.split('/');
       this.open.update((s) => { const n = new Set(s); parts.slice(0, -1).reduce((acc, x) => { const k = acc ? acc + '/' + x : x; n.add(k); return k; }, ''); return n; });
-      this.loading.set(true);
-      this.api.file(this.analysisId(), p).pipe(until(oc)).subscribe({ next: (f) => { this.file.set(f); this.loading.set(false); setTimeout(() => this.jump()); }, error: () => { this.file.set(null); this.loading.set(false); } });
+      this.loading.set(true); this.fileErr.set(false);
+      this.api.file(this.analysisId(), p).pipe(until(oc)).subscribe({ next: (f) => { this.file.set(f); this.loading.set(false); setTimeout(() => this.jump()); }, error: () => { this.file.set(null); this.loading.set(false); this.fileErr.set(true); } });
     });
     effect((oc) => { this.line(); setTimeout(() => this.jump()); });
   }

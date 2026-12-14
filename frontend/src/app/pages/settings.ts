@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
@@ -88,6 +88,8 @@ import { Settings, SettingsSave } from '../core/models';
 })
 export class SettingsPage {
   private api = inject(ApiService);
+  // Sans zone.js, la mutation de `form` dans apply() ne déclenche pas la détection : on force la vérification (S9).
+  private cdr = inject(ChangeDetectorRef);
   readonly saving = signal(false);
   readonly saved = signal<{ analysesStarted: number; warnings: string[] } | null>(null);
   readonly githubTokenSet = signal(false);
@@ -118,6 +120,7 @@ export class SettingsPage {
       llmContextTokens: s.llmContextTokens, llmOutputReserve: s.llmOutputReserve, llmJsonMode: s.llmJsonMode,
       llmTimeoutSeconds: s.llmTimeoutSeconds, embeddingsModel: s.embeddingsModel, startAnalyses: true,
     };
+    this.cdr.markForCheck();
   }
 
   save() {

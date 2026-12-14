@@ -37,7 +37,7 @@ export class ApiService {
   topMetrics(id: number) { return this.http.get<M.JavaType[]>(`${this.a(id)}/java/metrics/top`, { params: { limit: 10 } }); }
   classUml(id: number, view: string, pkg: string, hideAccessors: boolean) {
     let p = new HttpParams().set('view', view).set('hideAccessors', hideAccessors);
-    if (pkg) p = p.set('package', pkg);
+    if (view === 'package' && pkg) p = p.set('package', pkg);
     return this.http.get<M.ClassUml>(`${this.a(id)}/uml/class`, { params: p });
   }
   packageUml(id: number) { return this.http.get<M.PackageUml>(`${this.a(id)}/uml/package`); }
