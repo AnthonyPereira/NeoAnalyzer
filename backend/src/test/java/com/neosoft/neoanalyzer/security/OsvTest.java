@@ -37,7 +37,34 @@ class OsvTest {
     void cvssScoreOfCriticalVector() {
         assertThat(Cvss.baseScore("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H")).isEqualTo(9.8);
         assertThat(Cvss.baseScore("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N")).isEqualTo(6.1);
+        // portée modifiée : formule 3.1 (iss*0.9731, exposant 13) vs formule 3.0 conservée
+        assertThat(Cvss.baseScore("CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:C/C:H/I:H/A:H")).isEqualTo(8.1);
+        assertThat(Cvss.baseScore("CVSS:3.0/AV:N/AC:H/PR:H/UI:N/S:C/C:H/I:H/A:H")).isEqualTo(8.0);
         assertThat(Cvss.baseScore("CVSS:4.0/AV:N")).isNull();
+    }
+
+    @Test
+    void uncheckedAndRangeDependenciesAreCountedAndFetchFailuresReported() {
+        long id = 7_450_000_000L + System.nanoTime() % 1_000_000_000L;
+        jdbc.update("INSERT INTO dependencies(analysis_id, ecosystem, name, version) VALUES (?,?,?,?)", id, "Maven", "org.x:lib", "^1.2.3");
+        jdbc.update("INSERT INTO dependencies(analysis_id, ecosystem, name, version) VALUES (?,?,?,?)", id, "Maven", "org.x:range", "1.x");
+        jdbc.update("INSERT INTO dependencies(analysis_id, ecosystem, name, version) VALUES (?,?,?,?)", id, "npm", "left", null);
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("https://osv.test/v1/querybatch"))
+                .andRespond(withSuccess("{\"results\":[{\"vulns\":[{\"id\":\"GHSA-test-0001\"}]}]}",
+                        org.springframework.http.MediaType.APPLICATION_JSON));
+        // échec du GET /v1/vulns/{id} : le détail est inconnu mais le statut doit le signaler
+        server.expect(requestTo("https://osv.test/v1/vulns/GHSA-test-0001")).andRespond(withServerError());
+        var step = new VulnerableDependenciesStep(builder, jdbc, mapper, "https://osv.test", true);
+        step.run(new AnalysisContext(id, 1, "t/t", "t", null, "sha", List.of()));
+        server.verify();
+        String status = jdbc.queryForObject(
+                "SELECT json FROM ai_results WHERE analysis_id=? AND kind='OSV_STATUS'", String.class, id);
+        assertThat(status).contains("\"checked\":true");
+        assertThat(status).contains("détail(s) de vulnérabilité non récupéré(s)");
+        assertThat(status).contains("\"uncheckedDependencies\":2");
+        assertThat(status).contains("\"rangeVersions\":1");
     }
 
     @Test

@@ -201,6 +201,7 @@ class SecurityScanTest {
                         java.security.MessageDigest.getInstance("MD5");
                         java.security.MessageDigest.getInstance("SHA-256");
                         javax.crypto.Cipher.getInstance("AES/ECB/PKCS5Padding");
+                        javax.crypto.Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
                         javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
                         Object e = NoOpPasswordEncoder.getInstance();
                         double d = Math.random();
@@ -222,6 +223,29 @@ class SecurityScanTest {
         assertThat(has(f, "ACTUATOR_EXPOSED", "MEDIUM")).isTrue();
         assertThat(has(f, "SHOW_SQL", "LOW")).isTrue();
         assertThat(has(f, "DEBUG_ENABLED", "MEDIUM")).isTrue();
+    }
+
+    @Test
+    void permitAllSeverityAccountsForCoveredEndpoints() throws Exception {
+        String cfg = """
+                package a;
+                @EnableWebSecurity
+                class Sec {
+                    SecurityFilterChain chain(HttpSecurity http) throws Exception {
+                        http.authorizeHttpRequests(a -> a.requestMatchers("/api/**").permitAll());
+                        return http.build();
+                    }
+                }
+                """;
+        long withEndpoint = 7_150_000_000L + System.nanoTime() % 1_000_000_000L;
+        jdbc.update("INSERT INTO endpoints(analysis_id, http_method, path, controller_fqn, method_name, file_path, line) VALUES (?,?,?,?,?,?,?)",
+                withEndpoint, "GET", "/api/accounts/summary", "a.AC", "summary", "src/main/java/a/AC.java", 10);
+        var with = scan(withEndpoint, files("src/main/java/a/Sec.java", cfg));
+        assertThat(with.stream().filter(r -> "PERMIT_ALL".equals(r.get("rule")))
+                .allMatch(r -> "HIGH".equals(r.get("severity")))).isTrue();
+        var without = scan(files("src/main/java/a/Sec.java", cfg));
+        assertThat(without.stream().filter(r -> "PERMIT_ALL".equals(r.get("rule")))
+                .allMatch(r -> "LOW".equals(r.get("severity")))).isTrue();
     }
 
     @Test
