@@ -43,6 +43,7 @@ public class VulnerableDependenciesStep implements AnalysisStep {
     private final JdbcTemplate jdbc;
     private final JsonMapper mapper;
     private final Map<String, JsonNode> cache = new ConcurrentHashMap<>();
+    private int fetchFailures;
 
     /** Constructeur de production : délais de connexion 10 s et de lecture 30 s. */
     @Autowired
@@ -66,11 +67,13 @@ public class VulnerableDependenciesStep implements AnalysisStep {
         return f;
     }
 
-    private void saveStatus(long analysisId, boolean checked, String error) {
+    private void saveStatus(long analysisId, boolean checked, String error, int uncheckedDeps, int rangeVersions) {
         Map<String, Object> m = new java.util.LinkedHashMap<>();
         m.put("checked", checked);
         m.put("checkedAt", Instant.now().toString());
         m.put("error", error);
+        m.put("uncheckedDependencies", uncheckedDeps);
+        m.put("rangeVersions", rangeVersions);
         jdbc.update("INSERT INTO ai_results(analysis_id, kind, item_key, json, created_at) VALUES (?, 'OSV_STATUS', '', ?, ?)"
                 + " ON CONFLICT(analysis_id, kind, item_key) DO UPDATE SET json=excluded.json, created_at=excluded.created_at",
                 analysisId, mapper.writeValueAsString(m), Instant.now().toString());
@@ -98,38 +101,58 @@ public class VulnerableDependenciesStep implements AnalysisStep {
                 Integer.class);
         if (table == null || table == 0) {
             jdbc.update("DELETE FROM vulnerabilities WHERE analysis_id=?", ctx.analysisId());
-            saveStatus(ctx.analysisId(), false, "Inventaire des dépendances indisponible");
+            saveStatus(ctx.analysisId(), false, "Inventaire des dépendances indisponible", 0, 0);
             throw new StepSkippedException("Inventaire des dépendances indisponible");
         }
         List<Dep> deps = new ArrayList<>();
-        jdbc.query("SELECT id, ecosystem, name, version FROM dependencies WHERE analysis_id=? AND version IS NOT NULL",
+        int[] unchecked = {0};
+        int[] rangeVersions = {0};
+        jdbc.query("SELECT id, ecosystem, name, version FROM dependencies WHERE analysis_id=?",
                 rs -> {
-                    String v = rs.getString(4).strip();
-                    Matcher m = CONCRETE.matcher(v);
-                    if (!v.contains("${") && m.matches()) {
-                        deps.add(new Dep(rs.getLong(1), rs.getString(2), rs.getString(3), m.group(1)));
+                    String v = rs.getString(4);
+                    if (v == null) {
+                        unchecked[0]++;
+                        return;
                     }
+                    v = v.strip();
+                    if (v.isEmpty() || v.contains("${")) {
+                        unchecked[0]++;
+                        return;
+                    }
+                    Matcher m = CONCRETE.matcher(v);
+                    if (!m.matches() || v.matches("(?i)\\d+(\\.\\d+)*\\.?[x*]")) {
+                        unchecked[0]++; // plage non exploitable (1.x, >=2.0, …)
+                        return;
+                    }
+                    if (!m.group(1).equals(v)) {
+                        rangeVersions[0]++; // version déduite d'une plage (^1.2.3, ~2.0, v3.1)
+                    }
+                    deps.add(new Dep(rs.getLong(1), rs.getString(2), rs.getString(3), m.group(1)));
                 }, ctx.analysisId());
         jdbc.update("DELETE FROM vulnerabilities WHERE analysis_id=?", ctx.analysisId());
         if (deps.isEmpty()) {
-            saveStatus(ctx.analysisId(), true, null);
+            saveStatus(ctx.analysisId(), true, null, unchecked[0], rangeVersions[0]);
             throw new StepSkippedException("Aucune dépendance avec version concrète");
         }
         try {
             int count = check(ctx.analysisId(), deps);
-            saveStatus(ctx.analysisId(), true, null);
+            String error = fetchFailures > 0
+                    ? fetchFailures + " détail(s) de vulnérabilité non récupéré(s) auprès d'OSV.dev"
+                    : null;
+            saveStatus(ctx.analysisId(), true, error, unchecked[0], rangeVersions[0]);
             log.info("OSV : {} vulnérabilités pour l'analyse {}", count, ctx.analysisId());
         } catch (RuntimeException e) {
             // pas de résultat partiel : on retire les lignes déjà insérées et on mémorise l'échec
             jdbc.update("DELETE FROM vulnerabilities WHERE analysis_id=?", ctx.analysisId());
             String msg = "OSV.dev injoignable ou réponse invalide (" + e.getClass().getSimpleName() + ")";
-            saveStatus(ctx.analysisId(), false, msg);
+            saveStatus(ctx.analysisId(), false, msg, unchecked[0], rangeVersions[0]);
             throw new StepSkippedException(msg + " : vérification des dépendances non effectuée");
         }
     }
 
     /** Interroge OSV pour les dépendances données et remplit la table vulnerabilities. Renvoie le nombre de lignes. */
     int check(long analysisId, List<Dep> deps) {
+        fetchFailures = 0;
         Map<String, List<Dep>> byKey = new LinkedHashMap<>();
         for (Dep d : deps) {
             byKey.computeIfAbsent(d.key(), k -> new ArrayList<>()).add(d);
@@ -174,7 +197,8 @@ public class VulnerableDependenciesStep implements AnalysisStep {
             cache.put(id, node);
             return node;
         } catch (RuntimeException e) {
-            return mapper.createObjectNode(); // échec : détail inconnu (UNKNOWN), jamais mis en cache
+            fetchFailures++; // échec du GET /v1/vulns/{id} : détail inconnu (UNKNOWN), jamais mis en cache
+            return mapper.createObjectNode();
         }
     }
 
